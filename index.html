@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Veneno | Lamborghini</title>
-<meta name="theme-color" content="#0f1424">
+<meta name="theme-color" content="#1b3cc2">
 <meta property="og:title" content="Veneno | Lamborghini">
 <meta property="og:description" content="A 750 PS V12 racing prototype with a number plate. An interactive 3D showcase.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1424'/%3E%3Cpath d='M14 18h12l6 22 6-22h12L36 50h-8z' fill='%23b4c3ee'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b3cc2'/%3E%3Cpath d='M14 18h12l6 22 6-22h12L36 50h-8z' fill='%23ffffff'/%3E%3C/svg%3E">
 <meta name="description" content="Lamborghini Veneno: 750 PS V12, carbon monocoque, 355 km/h. A road-legal racing prototype built to celebrate fifty years of Lamborghini.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <section class="track" id="top">
@@ -28,7 +28,14 @@
   <div class="chap"><h3>Y-shaped headlamps</h3><p>Lamborghini's angular Y signature reaches deep into the fenders, turning the lighting into part of the bodywork.</p></div>
   <div class="chap"><h3>Fenders set apart</h3><p>Separated fenders, as on an endurance racer, manage the airflow. Centre-lock wheels run 20 inches at the front and 21 at the rear.</p></div>
   <div class="chap"><h3>Rear for downforce</h3><p>The tail is shaped for underbody aerodynamics and high-speed stability, with Y-shaped light signatures echoing the front.</p></div>
-  <div class="bar" id="bar"><a class="cta" href="#story">Meet the Bull</a><div class="facts"><span><b>750</b> PS</span><span><b>2.9</b> s to 100</span><span><b>355</b> km/h</span></div></div>
+  <div class="bar" id="bar"><a class="cta" href="#story">Meet the Bull</a><div class="paint" role="group" aria-label="Paint colour">
+   <button style="--c:#1b3cc2" data-c="#1b3cc2" data-n="Blue" aria-label="Blue" aria-pressed="true"></button>
+   <button style="--c:#d11f2a" data-c="#d11f2a" data-n="Red" aria-label="Red" aria-pressed="false"></button>
+   <button style="--c:#f2b705" data-c="#f2b705" data-n="Yellow" aria-label="Yellow" aria-pressed="false"></button>
+   <button style="--c:#1f8a4c" data-c="#1f8a4c" data-n="Green" aria-label="Green" aria-pressed="false"></button>
+   <button style="--c:#f1f1ef" data-c="#f1f1ef" data-n="White" aria-label="White" aria-pressed="false"></button>
+   <button style="--c:#16171a" data-c="#16171a" data-n="Black" aria-label="Black" aria-pressed="false"></button>
+   <output id="pname" aria-live="polite">Blue</output></div><div class="facts"><span><b>750</b> PS</span><span><b>2.9</b> s to 100</span><span><b>355</b> km/h</span></div></div>
   <div id="load">Loading 3D model</div>
  </div>
 </section>
@@ -65,6 +72,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="script.js?v=5"></script>
+<script src="script.js?v=6"></script>
 </body>
 </html>

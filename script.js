@@ -12,7 +12,7 @@
   function ui(p){
     copy.style.transform='translateY('+(-p*55)+'vh)';
     copy.style.opacity=Math.max(0,1-p*6);
-    bar.style.opacity=Math.max(0,1-p*7);
+    bar.style.opacity=Math.max(0,1-p*7);bar.style.pointerEvents=p>.12?'none':'';
     for(var i=0;i<chaps.length;i++){var d=Math.abs(p-(i+1)/3);chaps[i].style.opacity=Math.max(0,1-d/.09);chaps[i].style.transform='translateY('+((p-(i+1)/3)*-60)+'px)';}
   }
   window.addEventListener('scroll',function(){target=progress()},{passive:true});
@@ -27,14 +27,14 @@
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=.9;
+  renderer.toneMappingExposure=1.15;
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
   /* studio reflections: a grey room with soft boxes, baked to an env map */
   (function(){
     var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x4a4c53,side:THREE.BackSide})));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0xa4aab4,side:THREE.BackSide})));
     function box(w,h,x,y,z,i){
       var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));
       m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
@@ -56,15 +56,16 @@
     m.rotation.x=-Math.PI/2;m.position.y=.004;scene.add(m);
   })();
 
-  (function(){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d');
-    var g=cx.createRadialGradient(128,128,36,128,128,128);g.addColorStop(0,'rgba(180,195,238,0)');g.addColorStop(.6,'rgba(180,195,238,.5)');g.addColorStop(1,'rgba(180,195,238,0)');
-    cx.fillStyle=g;cx.fillRect(0,0,256,256);
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,6.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    m.rotation.x=-Math.PI/2;m.position.y=.006;scene.add(m);})();
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.10,.16,.43),metalness:.15,roughness:.3,clearcoat:1,clearcoatRoughness:.05,envMap:scene.environment,envMapIntensity:.5,side:THREE.DoubleSide});
-  var trimMat=new THREE.MeshStandardMaterial({color:0x6a6a6e,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
-  var glassMat=new THREE.MeshPhysicalMaterial({color:0x9aa1aa,metalness:0,roughness:.02,transparent:true,opacity:.3,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
+  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.35,roughness:.28,clearcoat:1,clearcoatRoughness:.04,envMap:scene.environment,envMapIntensity:.9,side:THREE.DoubleSide});
+  /* paint picker: hex values are sRGB, so convert for the linear renderer */
+  var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
+  Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
+    bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
+    Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
+    pname.textContent=btn.getAttribute('data-n');});});
+  var trimMat=new THREE.MeshStandardMaterial({color:0x8a8c92,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
+  var glassMat=new THREE.MeshPhysicalMaterial({color:0x2a3040,metalness:0,roughness:.02,transparent:true,opacity:.5,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
   function loadModel(){
     function onLoad(gltf){
       var car=gltf.scene;

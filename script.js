@@ -53,7 +53,7 @@
 
 (function(){
   var track=document.querySelector('.track'), copy=document.getElementById('copy'), bar=document.getElementById('bar');
-  var canvas=document.getElementById('gl'), loadEl=document.getElementById('load');
+  var canvas=document.getElementById('gl'), loadEl=document.getElementById('load'), hint=document.getElementById('hint');
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var target=0, cur=0, mx=0, my=0;
 
@@ -65,17 +65,18 @@
   function ui(p){
     copy.style.transform='translateY('+(-p*55)+'vh)';
     copy.style.opacity=Math.max(0,1-p*6);
-    bar.style.opacity=Math.max(0,1-p*7);bar.style.pointerEvents=p>.12?'none':'';
+    hint.style.opacity=Math.min(1,Math.max(0,(p-.9)*10));bar.style.opacity=Math.max(0,1-p*7);bar.style.pointerEvents=p>.12?'none':'';
     for(var i=0;i<chaps.length;i++){var d=Math.abs(p-(i+1)/3);chaps[i].style.opacity=Math.max(0,1-d/.09);chaps[i].style.transform='translateY('+((p-(i+1)/3)*-60)+'px)';}
   }
   window.addEventListener('scroll',function(){target=progress()},{passive:true});
   window.addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
 
-  if(typeof THREE==='undefined'||!THREE.GLTFLoader){
-    document.documentElement.classList.add('nogl');loadEl.textContent='3D needs an internet connection';
+  function hasGL(){try{var c=document.createElement('canvas');return !!(c.getContext('webgl')||c.getContext('experimental-webgl'));}catch(e){return false;}}
+  if(typeof THREE==='undefined'||!THREE.GLTFLoader||!hasGL()){
+    document.documentElement.classList.add('nogl');loadEl.textContent=typeof THREE==='undefined'?'3D needs an internet connection':'3D view is not available on this device';
     window.addEventListener('scroll',function(){ui(target)},{passive:true});ui(0);return;}
 
-  var V=THREE.Vector3;
+  var V=THREE.Vector3,carObj=null,spin=0,spinT=0;
   var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true});
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
@@ -140,7 +141,8 @@
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
     bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
-    pname.textContent=btn.getAttribute('data-n');});});
+    pname.textContent=btn.getAttribute('data-n');
+    document.documentElement.style.setProperty('--accent',btn.getAttribute('data-a')||'#b4c3ee');});});
   var glassMat=REALISTIC
     ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.05,transparent:true,opacity:.45,envMapIntensity:1,side:THREE.DoubleSide,depthWrite:false})
     :new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
@@ -157,6 +159,21 @@
   /* rebuild any other part as a plain colour/texture material: same colour, no reflections */
   function plain(m){
     return new THREE.MeshLambertMaterial({map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0,side:THREE.DoubleSide});
+  }
+  /* download with a real progress bar */
+  function load(url){
+    var lp=document.getElementById('lp'),lt=document.getElementById('lt');
+    return fetch(url).then(function(r){
+      if(!r.ok)throw new Error('http '+r.status);
+      var total=+r.headers.get('Content-Length')||0;
+      if(!r.body||!r.body.getReader)return r.arrayBuffer();
+      var rd=r.body.getReader(),chunks=[],got=0;
+      return (function pump(){return rd.read().then(function(x){
+        if(x.done){var out=new Uint8Array(got),o=0;chunks.forEach(function(c){out.set(c,o);o+=c.length;});return out.buffer;}
+        chunks.push(x.value);got+=x.value.length;
+        if(total&&lp){var f=Math.min(1,got/total);lp.style.width=(f*100)+'%';lt.textContent='Loading 3D model '+Math.round(f*100)+'%';}
+        return pump();});})();
+    });
   }
   function loadModel(){
     function onLoad(gltf){
@@ -178,10 +195,10 @@
       car.scale.multiplyScalar(4.4/size.z);
       box.setFromObject(car);var c=box.getCenter(new V());
       car.position.x-=c.x;car.position.z-=c.z;car.position.y-=box.min.y;
-      scene.add(car);
+      scene.add(car);carObj=car;
       loadEl.className='done';
     }
-    fetch('lamborghini_venevo.glb?v=4').then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.arrayBuffer();}).then(function(buf){
+    load('lamborghini_venevo.glb?v=5').then(function(buf){
       var declared=new DataView(buf).getUint32(8,true);
       if(buf.byteLength!==declared){loadEl.textContent='lamborghini_venevo.glb is incomplete: '+buf.byteLength+' of '+declared+' bytes. Upload the file again.';return;}
       new THREE.GLTFLoader().parse(buf,'',onLoad,function(err){loadEl.textContent='Could not read the 3D model: '+((err&&err.message)||err);});
@@ -214,9 +231,15 @@
   }
   window.addEventListener('resize',resize);resize();target=progress();cur=target;
 
+  /* drag to turn the car once the scroll story has finished */
+  var drag=false,lx=0;
+  canvas.addEventListener('pointerdown',function(e){if(cur<.9)return;drag=true;lx=e.clientX;try{canvas.setPointerCapture(e.pointerId);}catch(x){}});
+  canvas.addEventListener('pointermove',function(e){if(!drag)return;spinT+=(e.clientX-lx)*.008;lx=e.clientX;});
+  ['pointerup','pointercancel'].forEach(function(n){canvas.addEventListener(n,function(){drag=false;});});
   (function loop(){
     requestAnimationFrame(loop);
     cur+=(target-cur)*(reduce?1:.08);
+    if(cur<.9)spinT=0;spin+=(spinT-spin)*.12;if(carObj)carObj.rotation.y=spin;
     ui(cur);place(cur);renderer.render(scene,camera);
   })();
 })();

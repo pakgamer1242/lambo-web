@@ -127,3 +127,11 @@ footer{background:#0a0d18}
 .fd .ft{transform-origin:50% 100%}
 .fd .fb{transform-origin:50% 0;transform:rotateX(90deg)}
 .fd::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(1px,.025em);margin-top:max(-.5px,-.0125em);background:rgba(0,0,0,.6);z-index:3}
+
+/* ===== dark theme: whole site ===== */
+:root{--glass:rgba(190,205,245,.08);--gline:rgba(200,214,250,.22)}
+body{background:#05070d}
+.stage,.nogl .stage{background:radial-gradient(46% 40% at 64% 70%,rgba(150,172,235,.16),transparent 72%),radial-gradient(90% 75% at 62% 30%,#1c2238 0%,#0b0f1c 52%,#04060b 100%)}
+.stage::before{background:linear-gradient(90deg,rgba(3,5,10,.65),rgba(3,5,10,.08) 55%,transparent 78%)}
+.story,.eng,.specs,.prov{background:radial-gradient(45% 55% at 12% 28%,rgba(150,172,235,.12),transparent 70%),radial-gradient(40% 50% at 92% 82%,rgba(190,205,245,.06),transparent 70%),linear-gradient(160deg,#121729,#0a0d19 55%,#05070d)}
+footer{background:#030409}

@@ -82,19 +82,10 @@
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
-  /* studio reflections: a grey room with soft boxes, baked to an env map */
-  (function(){
-    var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide})));
-    function box(w,h,x,y,z,i){
-      var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));
-      m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
-    }
-    var pm=new THREE.PMREMGenerator(renderer);
-    scene.environment=pm.fromScene(env,0.02).texture;
-    pm.dispose();
-  })();
-  var key=new THREE.DirectionalLight(0xffffff,.45);key.position.set(3,6,5);scene.add(key);
+  /* No studio lighting. Every part shows its own colour.
+     SHADE sets how much the underside of the car darkens: 0 = completely flat colour, 1 = strong top light. */
+  var SHADE=0;
+  scene.add(new THREE.HemisphereLight(0xffffff,new THREE.Color(1-SHADE,1-SHADE,1-SHADE),1));
 
   /* soft ground shadow */
   (function(){
@@ -112,15 +103,18 @@
     var m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,6.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
     m.rotation.x=-Math.PI/2;m.position.y=.006;scene.add(m);})();
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.1,roughness:.35,clearcoat:.6,clearcoatRoughness:.1,envMap:scene.environment,envMapIntensity:.55,side:THREE.DoubleSide});
+  var bodyMat=new THREE.MeshLambertMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
     bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
-  var trimMat=new THREE.MeshStandardMaterial({color:0x6a6a6e,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.55,side:THREE.DoubleSide});
-  var glassMat=new THREE.MeshPhysicalMaterial({color:0x6d7480,metalness:0,roughness:.02,transparent:true,opacity:.35,envMapIntensity:.8,side:THREE.DoubleSide,depthWrite:false});
+  var glassMat=new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
+  /* rebuild any other part as a plain colour/texture material: same colour, no reflections */
+  function plain(m){
+    return new THREE.MeshLambertMaterial({map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0,side:THREE.DoubleSide});
+  }
   function loadModel(){
     function onLoad(gltf){
       var car=gltf.scene;
@@ -129,13 +123,9 @@
         if(!o.isMesh)return;
         var arr=Array.isArray(o.material)?o.material:[o.material];
         arr=arr.map(function(m){
-          if(m.transmission)m.transmission=0;
           if(/glass/i.test(m.name||'')||(m.transparent&&m.opacity<.9))return glassMat;
           if(m.name==='material_20'){painted++;return bodyMat;}
-          if(m.name==='material_9'){trimMat.map=m.map;trimMat.needsUpdate=true;return trimMat;}
-          if(m.envMapIntensity!==undefined){m.envMapIntensity=.55;m.needsUpdate=true;}
-          if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.04,.04,.05);m.needsUpdate=true;}
-          return m;
+          return plain(m);
         });
         o.material=Array.isArray(o.material)?arr:arr[0];
       });}catch(err){console.error(err);}

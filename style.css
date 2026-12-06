@@ -108,3 +108,19 @@ footer a{text-decoration:underline;color:rgba(244,245,248,.85)}footer a:hover{co
  .story,.prov{grid-template-columns:1fr}.row{grid-template-columns:1fr;padding:22px}.row strong{text-align:left}
  .chap{bottom:15vh;right:var(--pad)}.paint output{display:none}.bar{bottom:20px}}
 @media (prefers-reduced-motion:reduce){h1 span i{animation:none;transform:none}html{scroll-behavior:auto}.paint button{transition:none}}
+
+/* ---------- flip-clock digits ---------- */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fv{white-space:pre}
+.fd{--card:#0a0e1f;position:relative;display:inline-block;width:.56em;height:1em;margin:0 .02em;vertical-align:-.17em;
+ perspective:4em;font-style:normal;line-height:1}
+.grid .fd{--card:#122c88}
+.fd .h{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:var(--card);
+ -webkit-backface-visibility:hidden;backface-visibility:hidden}
+.fd .h i{position:absolute;left:0;width:100%;height:200%;font-style:normal;text-align:center;line-height:1}
+.fd .t,.fd .ft{top:0;border-radius:.1em .1em 0 0}.fd .t i,.fd .ft i{top:0}
+.fd .bt,.fd .fb{bottom:0;border-radius:0 0 .1em .1em}.fd .bt i,.fd .fb i{top:-100%}
+.fd .f{z-index:2}
+.fd .ft{transform-origin:50% 100%}
+.fd .fb{transform-origin:50% 0;transform:rotateX(90deg)}
+.fd::after{content:"";position:absolute;left:0;right:0;top:50%;height:max(1px,.025em);margin-top:max(-.5px,-.0125em);background:rgba(0,0,0,.6);z-index:3}

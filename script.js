@@ -1,3 +1,56 @@
+/* flip-clock numbers: every digit is a split-flap card that ticks 0-9 until it lands on the real value */
+(function(){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||typeof Element.prototype.animate!=='function'||!('IntersectionObserver' in window))return;
+  var STEP=80;
+  function half(cls){var h=document.createElement('span');h.className='h '+cls;var i=document.createElement('i');i.textContent='0';h.appendChild(i);return h;}
+  function setText(h,v){h.firstChild.textContent=v;}
+  function makeCell(to){
+    var el=document.createElement('span');el.className='fd';
+    var t=half('t'),bt=half('bt'),ft=half('f ft'),fb=half('f fb');
+    el.appendChild(t);el.appendChild(bt);el.appendChild(ft);el.appendChild(fb);
+    var c={el:el,cur:0,to:to};
+    c.flip=function(next,done){
+      setText(ft,c.cur);setText(bt,c.cur);setText(t,next);setText(fb,next);
+      var a=ft.animate([{transform:'rotateX(0deg)'},{transform:'rotateX(-90deg)'}],{duration:STEP/2,easing:'ease-in',fill:'forwards'});
+      var b=fb.animate([{transform:'rotateX(90deg)'},{transform:'rotateX(0deg)'}],{duration:STEP/2,delay:STEP/2,easing:'ease-out',fill:'both'});
+      b.onfinish=function(){setText(ft,next);setText(bt,next);a.cancel();b.cancel();c.cur=next;done();};
+    };
+    return c;
+  }
+  function build(el){
+    var nodes=Array.prototype.slice.call(el.childNodes),cells=[];
+    var sr=document.createElement('span');sr.className='sr';sr.textContent=el.textContent;
+    var vis=document.createElement('span');vis.className='fv';vis.setAttribute('aria-hidden','true');
+    nodes.forEach(function(n){
+      if(n.nodeType===3){
+        n.nodeValue.split(/(\d)/).forEach(function(part){
+          if(part==='')return;
+          if(/^\d$/.test(part)){var c=makeCell(+part);cells.push(c);vis.appendChild(c.el);}
+          else vis.appendChild(document.createTextNode(part));
+        });
+      }else vis.appendChild(n);
+    });
+    if(!cells.length){nodes.forEach(function(n){el.appendChild(n);});return null;}
+    el.textContent='';el.appendChild(sr);el.appendChild(vis);
+    return cells;
+  }
+  function run(c){
+    var steps=c.to+10,n=0;
+    (function next(){if(n>=steps)return;n++;c.flip((c.cur+1)%10,next);})();
+  }
+  var jobs=new Map();
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(!e.isIntersecting)return;
+      io.unobserve(e.target);
+      jobs.get(e.target).forEach(function(c,i){setTimeout(function(){run(c);},i*140);});
+    });
+  },{threshold:.5});
+  Array.prototype.forEach.call(document.querySelectorAll('.grid b,.units b,.row strong'),function(el){
+    var cells=build(el);if(cells){jobs.set(el,cells);io.observe(el);}
+  });
+})();
+
 (function(){
   var track=document.querySelector('.track'), copy=document.getElementById('copy'), bar=document.getElementById('bar');
   var canvas=document.getElementById('gl'), loadEl=document.getElementById('load');
@@ -27,24 +80,24 @@
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=.85;
+  renderer.toneMappingExposure=.7;
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
   /* studio reflections: a grey room with soft boxes, baked to an env map */
   (function(){
     var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x15171d,side:THREE.BackSide})));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x0c0e13,side:THREE.BackSide})));
     function box(w,h,x,y,z,i){
       var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));
       m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
     }
-    box(14,6,0,9,2,3.2); box(3,9,-10,3,2,2.2); box(3,9,10,3,2,2.2); box(16,5,0,3,12,1.1); box(12,4,0,2,-12,1.4);
+    box(14,6,0,9,2,2); box(3,9,-10,3,2,1.4); box(3,9,10,3,2,1.4); box(16,5,0,3,12,.7); box(12,4,0,2,-12,.9);
     var pm=new THREE.PMREMGenerator(renderer);
     scene.environment=pm.fromScene(env,0.02).texture;
     pm.dispose();
   })();
-  var key=new THREE.DirectionalLight(0xffffff,.35);key.position.set(3,6,5);scene.add(key);
+  var key=new THREE.DirectionalLight(0xffffff,.2);key.position.set(3,6,5);scene.add(key);
 
   /* soft ground shadow */
   (function(){
@@ -57,14 +110,14 @@
   })();
 
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.4,roughness:.35,clearcoat:.8,clearcoatRoughness:.08,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
+  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.4,roughness:.35,clearcoat:.8,clearcoatRoughness:.08,envMap:scene.environment,envMapIntensity:.45,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
     bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
-  var trimMat=new THREE.MeshStandardMaterial({color:0x5a5c62,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
+  var trimMat=new THREE.MeshStandardMaterial({color:0x5a5c62,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.45,side:THREE.DoubleSide});
   var glassMat=new THREE.MeshPhysicalMaterial({color:0x1a1f2c,metalness:0,roughness:.02,transparent:true,opacity:.55,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
   function loadModel(){
     function onLoad(gltf){
@@ -78,7 +131,7 @@
           if(/glass/i.test(m.name||'')||(m.transparent&&m.opacity<.9))return glassMat;
           if(m.name==='material_20'){painted++;return bodyMat;}
           if(m.name==='material_9'){trimMat.map=m.map;trimMat.needsUpdate=true;return trimMat;}
-          if(m.envMapIntensity!==undefined){m.envMapIntensity=1.25;m.needsUpdate=true;}
+          if(m.envMapIntensity!==undefined){m.envMapIntensity=.9;m.needsUpdate=true;}
           if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.04,.04,.05);m.needsUpdate=true;}
           return m;
         });

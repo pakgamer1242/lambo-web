@@ -81,24 +81,24 @@ h2{font:300 clamp(44px,8vw,124px)/.94 var(--disp);text-transform:uppercase}
 
 .eng{background:radial-gradient(40% 50% at 90% 20%,rgba(27,60,194,.3),transparent 70%),#0a0e1c}
 .eng .rows{margin-top:clamp(40px,5vw,72px)}
-.row{display:grid;grid-template-columns:minmax(150px,.7fr) 2fr minmax(150px,.8fr);gap:clamp(16px,3vw,48px);align-items:baseline;
+.row{display:grid;grid-template-columns:minmax(150px,.7fr) 2fr minmax(240px,1fr);gap:clamp(16px,3vw,48px);align-items:baseline;
  padding:28px 32px;margin-bottom:14px;border-radius:22px}
 .row h3{font:500 clamp(26px,2.8vw,38px)/1.05 var(--disp);text-transform:uppercase}
 .row p{font-size:17px;line-height:1.6;color:var(--mute);max-width:62ch}
-.row strong{font:300 clamp(30px,3.4vw,50px)/1 var(--disp);text-align:right;white-space:nowrap;color:var(--paint-lt)}
+.row strong{font:300 clamp(24px,2.5vw,38px)/1 var(--disp);text-align:right;white-space:nowrap;color:var(--paint-lt)}
 
 .specs{position:relative;background:var(--paint);color:#fff;padding:clamp(56px,7vw,104px) var(--pad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:clamp(24px,3vw,48px)}
 .grid>div{border-left:3px solid #fff;padding-left:clamp(14px,2vw,26px)}
 .grid b{display:block;font:300 clamp(56px,7vw,112px)/.95 var(--disp)}
 .grid b em{font-style:normal;font-size:.4em;margin-left:.14em;opacity:.8}
-.grid span{display:block;margin-top:10px;color:rgba(255,255,255,.85);font-size:15px;line-height:1.4}
+.grid>div>span{display:block;margin-top:10px;color:rgba(255,255,255,.85);font-size:15px;line-height:1.4}
 
 .prov{background:radial-gradient(40% 50% at 92% 80%,rgba(27,60,194,.25),transparent 70%),var(--bg);display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,6vw,96px)}
 .units{display:flex;gap:clamp(24px,5vw,72px);margin-top:34px}
 .units>div{padding:20px 26px;border-radius:22px}
 .units b{display:block;font:300 clamp(72px,10vw,150px)/.9 var(--disp);color:var(--paint-lt)}
-.units span{font-size:15px;color:var(--mute)}
+.units>div>span{font-size:15px;color:var(--mute)}
 
 footer{background:#03040a;padding:26px var(--pad) 42px;color:rgba(244,245,248,.55);font-size:13px;line-height:1.6;display:grid;gap:8px}
 footer a{text-decoration:underline;color:rgba(244,245,248,.85)}footer a:hover{color:var(--paint-lt)}
@@ -112,7 +112,7 @@ footer a{text-decoration:underline;color:rgba(244,245,248,.85)}footer a:hover{co
 /* ---------- flip-clock digits ---------- */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .fv{white-space:pre}
-.fd{--card:#0a0e1f;position:relative;display:inline-block;width:.56em;height:1em;margin:0 .02em;vertical-align:-.17em;
+.fd{--card:#0a0e1f;position:relative;display:inline-block;width:.5em;height:1em;margin:0 .015em;vertical-align:-.17em;
  perspective:4em;font-style:normal;line-height:1}
 .grid .fd{--card:#122c88}
 .fd .h{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:var(--card);

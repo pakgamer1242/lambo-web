@@ -80,14 +80,14 @@
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=.7;
+  renderer.toneMappingExposure=.85;
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
   /* studio reflections: a grey room with soft boxes, baked to an env map */
   (function(){
     var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x0c0e13,side:THREE.BackSide})));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x2c303b,side:THREE.BackSide})));
     function box(w,h,x,y,z,i){
       var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));
       m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
@@ -110,7 +110,7 @@
   })();
 
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.4,roughness:.35,clearcoat:.8,clearcoatRoughness:.08,envMap:scene.environment,envMapIntensity:.45,side:THREE.DoubleSide});
+  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.15,roughness:.32,clearcoat:.8,clearcoatRoughness:.08,envMap:scene.environment,envMapIntensity:.7,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){

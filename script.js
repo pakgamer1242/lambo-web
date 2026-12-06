@@ -27,24 +27,24 @@
   renderer.setClearColor(0x000000,0);
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.15;
+  renderer.toneMappingExposure=.85;
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
   /* studio reflections: a grey room with soft boxes, baked to an env map */
   (function(){
     var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0xa4aab4,side:THREE.BackSide})));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x15171d,side:THREE.BackSide})));
     function box(w,h,x,y,z,i){
       var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));
       m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
     }
-    box(14,6,0,9,2,9); box(3,9,-10,3,2,6); box(3,9,10,3,2,6); box(16,5,0,3,12,2.2); box(12,4,0,2,-12,3);
+    box(14,6,0,9,2,3.2); box(3,9,-10,3,2,2.2); box(3,9,10,3,2,2.2); box(16,5,0,3,12,1.1); box(12,4,0,2,-12,1.4);
     var pm=new THREE.PMREMGenerator(renderer);
     scene.environment=pm.fromScene(env,0.02).texture;
     pm.dispose();
   })();
-  var key=new THREE.DirectionalLight(0xffffff,.7);key.position.set(3,6,5);scene.add(key);
+  var key=new THREE.DirectionalLight(0xffffff,.35);key.position.set(3,6,5);scene.add(key);
 
   /* soft ground shadow */
   (function(){
@@ -57,15 +57,15 @@
   })();
 
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.35,roughness:.28,clearcoat:1,clearcoatRoughness:.04,envMap:scene.environment,envMapIntensity:.9,side:THREE.DoubleSide});
+  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),metalness:.4,roughness:.35,clearcoat:.8,clearcoatRoughness:.08,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
     bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
-  var trimMat=new THREE.MeshStandardMaterial({color:0x8a8c92,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
-  var glassMat=new THREE.MeshPhysicalMaterial({color:0x2a3040,metalness:0,roughness:.02,transparent:true,opacity:.5,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
+  var trimMat=new THREE.MeshStandardMaterial({color:0x5a5c62,metalness:.2,roughness:.4,envMap:scene.environment,envMapIntensity:.6,side:THREE.DoubleSide});
+  var glassMat=new THREE.MeshPhysicalMaterial({color:0x1a1f2c,metalness:0,roughness:.02,transparent:true,opacity:.55,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
   function loadModel(){
     function onLoad(gltf){
       var car=gltf.scene;

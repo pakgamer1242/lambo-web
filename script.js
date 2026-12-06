@@ -85,26 +85,20 @@
   /* LOOK: true = realistic studio lighting and reflections, false = flat colours with no lighting */
   var REALISTIC=true;
   var EXPOSURE=1;      /* overall brightness of the car */
-  var REFLECT=0;       /* strength of the light shining on the car: 0 = none, 1 = bright studio softboxes */
+  var REFLECT=.7;     /* how glossy the body paint is: 0 = matte, 1 = very glossy */
   var SHADE=0;         /* flat mode only: 0 = no shading, 1 = strong top light */
 
-  /* a dark photo studio, baked to a reflection map: big overhead softbox, two side strips, front fill, cool rim light */
+  /* a soft studio sky: light overhead fading to a dark horizon, with two wide soft glows at the sides.
+     Everything is smooth-edged, so the car gets broad natural sheen and no white patches. */
   function studioEnv(){
-    var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x20232b,side:THREE.BackSide})));
-    function panel(w,h,x,y,z,i,tint){
-      var c=new THREE.Color(tint||0xffffff).multiplyScalar(i*REFLECT);
-      var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
-      m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
-    }
-    panel(16,7,0,10,1,7);
-    panel(3,10,-11,3,3,5);
-    panel(3,10,11,3,3,5);
-    panel(12,4,0,2.5,13,3);
-    panel(14,3,0,4,-12,6,0xbcd0ff);
-    panel(20,20,0,-9,0,.5);
-    var pm=new THREE.PMREMGenerator(renderer);
-    var tex=pm.fromScene(env,0.03).texture;pm.dispose();return tex;
+    var W=1024,H=512,cv=document.createElement('canvas');cv.width=W;cv.height=H;var cx=cv.getContext('2d');
+    var g=cx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#b8c4e8');g.addColorStop(.3,'#6f7896');g.addColorStop(.47,'#262b3b');g.addColorStop(.52,'#0c0e15');g.addColorStop(1,'#050608');
+    cx.fillStyle=g;cx.fillRect(0,0,W,H);
+    function glow(x,y,r,a){var rg=cx.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,'rgba(255,255,255,'+a+')');rg.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=rg;cx.fillRect(x-r,y-r,2*r,2*r);}
+    glow(W*.2,H*.38,150,.5);glow(W*.8,H*.38,150,.5);glow(W*.5,H*.25,220,.35);
+    var tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;tex.mapping=THREE.EquirectangularReflectionMapping;
+    var pm=new THREE.PMREMGenerator(renderer);var out=pm.fromEquirectangular(tex).texture;pm.dispose();tex.dispose();return out;
   }
   if(REALISTIC){
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -139,7 +133,7 @@
   /* body paint: metallic base under a glossy clear coat */
   var paintColor=new THREE.Color('#1b3cc2').convertSRGBToLinear();
   var bodyMat=REALISTIC
-    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:0,roughness:.9,clearcoat:0,envMapIntensity:1,side:THREE.DoubleSide})
+    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:.25,roughness:.35,clearcoat:.6,clearcoatRoughness:.12,envMapIntensity:REFLECT,side:THREE.DoubleSide})
     :new THREE.MeshLambertMaterial({color:paintColor,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
@@ -148,14 +142,14 @@
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
   var glassMat=REALISTIC
-    ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.9,transparent:true,opacity:.5,envMapIntensity:.3,side:THREE.DoubleSide,depthWrite:false})
+    ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.05,transparent:true,opacity:.45,envMapIntensity:1,side:THREE.DoubleSide,depthWrite:false})
     :new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
   var maxAniso=renderer.capabilities.getMaxAnisotropy();
   /* realistic mode: keep the model's own materials, just tune them */
   function finish(m){
     if(m.transmission)m.transmission=0;
-    if(m.envMapIntensity!==undefined)m.envMapIntensity=1;
-    if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.85);
+    if(m.envMapIntensity!==undefined)m.envMapIntensity=.6;
+    if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.35);
     if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.03,.03,.035);m.metalness=0;m.roughness=.85;}
     ['map','normalMap','roughnessMap','metalnessMap'].forEach(function(k){if(m[k])m[k].anisotropy=maxAniso;});
     m.needsUpdate=true;return m;

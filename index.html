@@ -233,23 +233,28 @@ footer{background:#0a0d18}
     var m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,6.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
     m.rotation.x=-Math.PI/2;m.position.y=.006;scene.add(m);})();
   /* load the model file that sits beside this page */
+  var bodyMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.105,.16,.40),metalness:.15,roughness:.3,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:.5,side:THREE.DoubleSide});
+  var trimMat=new THREE.MeshStandardMaterial({color:0x6a6a6e,metalness:.2,roughness:.4,envMapIntensity:.7,side:THREE.DoubleSide});
   var glassMat=new THREE.MeshPhysicalMaterial({color:0x9aa1aa,metalness:0,roughness:.02,transparent:true,opacity:.3,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false});
   function loadModel(){
     function onLoad(gltf){
       var car=gltf.scene;
+      var painted=0;
       try{car.traverse(function(o){
         if(!o.isMesh)return;
         var arr=Array.isArray(o.material)?o.material:[o.material];
         arr=arr.map(function(m){
           if(m.transmission)m.transmission=0;
           if(/glass/i.test(m.name||'')||(m.transparent&&m.opacity<.9))return glassMat;
+          if(m.name==='material_20'){painted++;return bodyMat;}
+          if(m.name==='material_9'){trimMat.map=m.map;trimMat.needsUpdate=true;return trimMat;}
           if(m.envMapIntensity!==undefined){m.envMapIntensity=1.25;m.needsUpdate=true;}
-          if(m.name==='material_20'){m.color.setRGB(.13,.18,.34);m.metalness=.55;m.roughness=.32;m.envMapIntensity=.55;m.needsUpdate=true;}
-          else if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.04,.04,.05);m.needsUpdate=true;}
+          if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.04,.04,.05);m.needsUpdate=true;}
           return m;
         });
         o.material=Array.isArray(o.material)?arr:arr[0];
       });}catch(err){console.error(err);}
+      if(!painted){loadEl.className='';loadEl.textContent='Body paint not applied: no part named material_20 in this model';}
       /* the model is 17 units long and faces +z: scale to 4.4, centre it, sit it on the floor */
       var box=new THREE.Box3().setFromObject(car),size=box.getSize(new V());
       car.scale.multiplyScalar(4.4/size.z);

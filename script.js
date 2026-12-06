@@ -82,10 +82,38 @@
   var scene=new THREE.Scene();
   var camera=new THREE.PerspectiveCamera(32,1,.1,80);
 
-  /* No studio lighting. Every part shows its own colour.
-     SHADE sets how much the underside of the car darkens: 0 = completely flat colour, 1 = strong top light. */
-  var SHADE=0;
-  scene.add(new THREE.HemisphereLight(0xffffff,new THREE.Color(1-SHADE,1-SHADE,1-SHADE),1));
+  /* LOOK: true = realistic studio lighting and reflections, false = flat colours with no lighting */
+  var REALISTIC=true;
+  var EXPOSURE=1.05;   /* overall brightness of the car */
+  var SHADE=0;         /* flat mode only: 0 = no shading, 1 = strong top light */
+
+  /* a dark photo studio, baked to a reflection map: big overhead softbox, two side strips, front fill, cool rim light */
+  function studioEnv(){
+    var env=new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x0b0d12,side:THREE.BackSide})));
+    function panel(w,h,x,y,z,i,tint){
+      var c=new THREE.Color(tint||0xffffff).multiplyScalar(i);
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+      m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
+    }
+    panel(16,7,0,10,1,7);
+    panel(3,10,-11,3,3,5);
+    panel(3,10,11,3,3,5);
+    panel(12,4,0,2.5,13,3);
+    panel(14,3,0,4,-12,6,0xbcd0ff);
+    panel(20,20,0,-9,0,.5);
+    var pm=new THREE.PMREMGenerator(renderer);
+    var tex=pm.fromScene(env,0.03).texture;pm.dispose();return tex;
+  }
+  if(REALISTIC){
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=EXPOSURE;
+    scene.environment=studioEnv();
+    scene.add(new THREE.HemisphereLight(0xdfe6ff,0x1a1d26,.55));
+    var key=new THREE.DirectionalLight(0xffffff,.55);key.position.set(3,6,5);scene.add(key);
+  }else{
+    scene.add(new THREE.HemisphereLight(0xffffff,new THREE.Color(1-SHADE,1-SHADE,1-SHADE),1));
+  }
 
   /* soft ground shadow */
   (function(){
@@ -97,20 +125,45 @@
     m.rotation.x=-Math.PI/2;m.position.y=.004;scene.add(m);
   })();
 
+  /* tight, dark contact shadow right under the tyres */
+  (function(){
+    var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d');
+    var g=cx.createRadialGradient(128,128,20,128,128,128);
+    g.addColorStop(0,'rgba(0,0,0,.95)');g.addColorStop(.7,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=g;cx.fillRect(0,0,256,256);
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(2.5,5.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
+    m.rotation.x=-Math.PI/2;m.position.y=.005;scene.add(m);
+  })();
   (function(){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d');
     var g=cx.createRadialGradient(128,128,36,128,128,128);g.addColorStop(0,'rgba(180,195,238,0)');g.addColorStop(.6,'rgba(180,195,238,.5)');g.addColorStop(1,'rgba(180,195,238,0)');
     cx.fillStyle=g;cx.fillRect(0,0,256,256);
     var m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,6.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
     m.rotation.x=-Math.PI/2;m.position.y=.006;scene.add(m);})();
   /* load the model file that sits beside this page */
-  var bodyMat=new THREE.MeshLambertMaterial({color:new THREE.Color('#1b3cc2').convertSRGBToLinear(),side:THREE.DoubleSide});
+  /* body paint: metallic base under a glossy clear coat */
+  var paintColor=new THREE.Color('#1b3cc2').convertSRGBToLinear();
+  var bodyMat=REALISTIC
+    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:.3,roughness:.3,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1,side:THREE.DoubleSide})
+    :new THREE.MeshLambertMaterial({color:paintColor,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
     bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
-  var glassMat=new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
+  var glassMat=REALISTIC
+    ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.03,transparent:true,opacity:.5,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false})
+    :new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
+  var maxAniso=renderer.capabilities.getMaxAnisotropy();
+  /* realistic mode: keep the model's own materials, just tune them */
+  function finish(m){
+    if(m.transmission)m.transmission=0;
+    if(m.envMapIntensity!==undefined)m.envMapIntensity=1;
+    if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.12);
+    if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.03,.03,.035);m.metalness=0;m.roughness=.85;}
+    ['map','normalMap','roughnessMap','metalnessMap'].forEach(function(k){if(m[k])m[k].anisotropy=maxAniso;});
+    m.needsUpdate=true;return m;
+  }
   /* rebuild any other part as a plain colour/texture material: same colour, no reflections */
   function plain(m){
     return new THREE.MeshLambertMaterial({map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0,side:THREE.DoubleSide});
@@ -125,7 +178,7 @@
         arr=arr.map(function(m){
           if(/glass/i.test(m.name||'')||(m.transparent&&m.opacity<.9))return glassMat;
           if(m.name==='material_20'){painted++;return bodyMat;}
-          return plain(m);
+          return REALISTIC?finish(m):plain(m);
         });
         o.material=Array.isArray(o.material)?arr:arr[0];
       });}catch(err){console.error(err);}

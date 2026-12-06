@@ -85,7 +85,7 @@
   /* LOOK: true = realistic studio lighting and reflections, false = flat colours with no lighting */
   var REALISTIC=true;
   var EXPOSURE=1;      /* overall brightness of the car */
-  var REFLECT=.15;     /* strength of the light shining on the car: 0 = none, 1 = bright studio softboxes */
+  var REFLECT=0;       /* strength of the light shining on the car: 0 = none, 1 = bright studio softboxes */
   var SHADE=0;         /* flat mode only: 0 = no shading, 1 = strong top light */
 
   /* a dark photo studio, baked to a reflection map: big overhead softbox, two side strips, front fill, cool rim light */
@@ -139,7 +139,7 @@
   /* body paint: metallic base under a glossy clear coat */
   var paintColor=new THREE.Color('#1b3cc2').convertSRGBToLinear();
   var bodyMat=REALISTIC
-    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:.1,roughness:.4,clearcoat:.2,clearcoatRoughness:.35,envMapIntensity:1,side:THREE.DoubleSide})
+    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:0,roughness:.9,clearcoat:0,envMapIntensity:1,side:THREE.DoubleSide})
     :new THREE.MeshLambertMaterial({color:paintColor,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
@@ -148,14 +148,14 @@
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');});});
   var glassMat=REALISTIC
-    ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.03,transparent:true,opacity:.5,envMapIntensity:1.6,side:THREE.DoubleSide,depthWrite:false})
+    ?new THREE.MeshPhysicalMaterial({color:0x0a0e16,metalness:0,roughness:.9,transparent:true,opacity:.5,envMapIntensity:.3,side:THREE.DoubleSide,depthWrite:false})
     :new THREE.MeshLambertMaterial({color:0x2a303c,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false});
   var maxAniso=renderer.capabilities.getMaxAnisotropy();
   /* realistic mode: keep the model's own materials, just tune them */
   function finish(m){
     if(m.transmission)m.transmission=0;
     if(m.envMapIntensity!==undefined)m.envMapIntensity=1;
-    if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.12);
+    if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.85);
     if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.03,.03,.035);m.metalness=0;m.roughness=.85;}
     ['map','normalMap','roughnessMap','metalnessMap'].forEach(function(k){if(m[k])m[k].anisotropy=maxAniso;});
     m.needsUpdate=true;return m;

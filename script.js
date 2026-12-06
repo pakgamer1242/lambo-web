@@ -135,11 +135,6 @@
     var m=new THREE.Mesh(new THREE.PlaneGeometry(2.5,5.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));
     m.rotation.x=-Math.PI/2;m.position.y=.005;scene.add(m);
   })();
-  (function(){var cv=document.createElement('canvas');cv.width=cv.height=256;var cx=cv.getContext('2d');
-    var g=cx.createRadialGradient(128,128,36,128,128,128);g.addColorStop(0,'rgba(180,195,238,0)');g.addColorStop(.6,'rgba(180,195,238,.5)');g.addColorStop(1,'rgba(180,195,238,0)');
-    cx.fillStyle=g;cx.fillRect(0,0,256,256);
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,6.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    m.rotation.x=-Math.PI/2;m.position.y=.006;scene.add(m);})();
   /* load the model file that sits beside this page */
   /* body paint: metallic base under a glossy clear coat */
   var paintColor=new THREE.Color('#1b3cc2').convertSRGBToLinear();

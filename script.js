@@ -84,15 +84,16 @@
 
   /* LOOK: true = realistic studio lighting and reflections, false = flat colours with no lighting */
   var REALISTIC=true;
-  var EXPOSURE=1.05;   /* overall brightness of the car */
+  var EXPOSURE=1;      /* overall brightness of the car */
+  var REFLECT=.15;     /* strength of the light shining on the car: 0 = none, 1 = bright studio softboxes */
   var SHADE=0;         /* flat mode only: 0 = no shading, 1 = strong top light */
 
   /* a dark photo studio, baked to a reflection map: big overhead softbox, two side strips, front fill, cool rim light */
   function studioEnv(){
     var env=new THREE.Scene();
-    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x0b0d12,side:THREE.BackSide})));
+    env.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x20232b,side:THREE.BackSide})));
     function panel(w,h,x,y,z,i,tint){
-      var c=new THREE.Color(tint||0xffffff).multiplyScalar(i);
+      var c=new THREE.Color(tint||0xffffff).multiplyScalar(i*REFLECT);
       var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
       m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m);
     }
@@ -110,7 +111,7 @@
     renderer.toneMappingExposure=EXPOSURE;
     scene.environment=studioEnv();
     scene.add(new THREE.HemisphereLight(0xdfe6ff,0x1a1d26,.55));
-    var key=new THREE.DirectionalLight(0xffffff,.55);key.position.set(3,6,5);scene.add(key);
+    var key=new THREE.DirectionalLight(0xffffff,.25);key.position.set(3,6,5);scene.add(key);
   }else{
     scene.add(new THREE.HemisphereLight(0xffffff,new THREE.Color(1-SHADE,1-SHADE,1-SHADE),1));
   }
@@ -143,7 +144,7 @@
   /* body paint: metallic base under a glossy clear coat */
   var paintColor=new THREE.Color('#1b3cc2').convertSRGBToLinear();
   var bodyMat=REALISTIC
-    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:.3,roughness:.3,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1,side:THREE.DoubleSide})
+    ?new THREE.MeshPhysicalMaterial({color:paintColor,metalness:.1,roughness:.4,clearcoat:.2,clearcoatRoughness:.35,envMapIntensity:1,side:THREE.DoubleSide})
     :new THREE.MeshLambertMaterial({color:paintColor,side:THREE.DoubleSide});
   /* paint picker: hex values are sRGB, so convert for the linear renderer */
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');

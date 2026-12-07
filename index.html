@@ -14,10 +14,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preload" href="lamborghini_venevo.lite.glb?v=1" as="fetch" crossorigin>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <noscript><style>.fallback{display:block}#gl,#load{display:none}</style></noscript>
 </head>
 <body>
+<div id="prog" aria-hidden="true"></div>
 <section class="track" id="top">
  <div class="stage">
   <canvas id="gl" aria-label="Interactive 3D model of the Lamborghini Veneno. Scroll to circle the car."></canvas>
@@ -46,6 +47,7 @@
    <circle cx="232" cy="232" r="42" fill="#05070d"/><circle cx="232" cy="232" r="22" stroke="currentColor" stroke-width="3" opacity=".7"/>
    <circle cx="690" cy="232" r="42" fill="#05070d"/><circle cx="690" cy="232" r="22" stroke="currentColor" stroke-width="3" opacity=".7"/>
   </svg></div>
+  <div class="cue" id="cue" aria-hidden="true"><span>Scroll</span><i></i></div>
   <div id="hint">Drag to look around</div>
   <div id="load"><span id="loadTxt">Loading 3D model</span><div class="lp"><i id="lpFill"></i></div></div>
  </div>
@@ -83,6 +85,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="script.js?v=17"></script>
+<script src="script.js?v=18"></script>
 </body>
 </html>

@@ -51,13 +51,40 @@
   });
 })();
 
+/* ===== page motion: scroll progress, reveals on scroll, card spotlight, drifting year ===== */
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root=document.documentElement,year=document.querySelector('.story .year'),ticking=false;
+  function frame(){
+    ticking=false;
+    var max=root.scrollHeight-window.innerHeight;
+    root.style.setProperty('--sp',max>0?Math.min(1,window.scrollY/max):0);
+    if(year&&!reduce){var r=year.getBoundingClientRect();if(r.bottom>0&&r.top<window.innerHeight)year.style.setProperty('--yx',((r.top+r.height/2-window.innerHeight/2)*-.12).toFixed(1)+'px');}
+  }
+  window.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(frame);}},{passive:true});
+  window.addEventListener('resize',frame);frame();
+  if(reduce)return;
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}});},{threshold:.15,rootMargin:'0px 0px -6% 0px'});
+    Array.prototype.forEach.call(document.querySelectorAll('.pg .kick,.pg h2,.story p,.prov p,.row,.grid>div,.units>div,footer span'),function(el){
+      var idx=Array.prototype.indexOf.call(el.parentNode.children,el);
+      el.style.setProperty('--d',(Math.min(idx,6)*.08)+'s');el.classList.add('reveal');io.observe(el);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.row,.grid>div,.units>div'),function(c){
+    c.addEventListener('pointermove',function(e){var r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');});
+  });
+})();
+
 /* ===== 3D scene ===== */
 (function(){
   var root=document.documentElement;
-  var track=document.querySelector('.track'),copy=document.getElementById('copy'),bar=document.getElementById('bar'),hint=document.getElementById('hint');
+  var track=document.querySelector('.track'),copy=document.getElementById('copy'),bar=document.getElementById('bar'),hint=document.getElementById('hint'),cue=document.getElementById('cue');
   var canvas=document.getElementById('gl'),loadEl=document.getElementById('load'),loadTxt=document.getElementById('loadTxt'),loadFill=document.getElementById('lpFill');
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var target=0,cur=0,mx=0,my=0,orbit=0,orbitCur=0,dragging=false,lastX=0,ready=false;
+  var introE=reduce?1:0,introT0=0,flash=0,wheelAngle=0,introSpin=0,spinners=[],lampMats=[];
+  if(!reduce)canvas.style.opacity=0;
 
   function say(t){loadEl.className='';loadTxt.textContent=t;}
   function progress(){
@@ -71,6 +98,7 @@
     bar.style.opacity=Math.max(0,1-p*7);bar.style.pointerEvents=p>.12?'none':'';
     for(var i=0;i<chaps.length;i++){var d=Math.abs(p-(i+1)/3);chaps[i].style.opacity=Math.max(0,1-d/.09);chaps[i].style.transform='translateY('+((p-(i+1)/3)*-60)+'px)';}
     if(hint)hint.style.opacity=Math.max(0,Math.min(1,(p-.94)/.06));
+    if(cue)cue.style.opacity=Math.max(0,1-p*10);
     canvas.style.cursor=p>.9?'grab':'';
   }
   window.addEventListener('scroll',function(){target=progress()},{passive:true});
@@ -147,20 +175,21 @@
     if(m.envMapIntensity!==undefined)m.envMapIntensity=.6;
     if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.35);
     if(m.name==='material_14'||m.name==='material_19'){m.color.setRGB(.03,.03,.035);m.metalness=0;m.roughness=.85;}
-    if(m.name==='lamp'&&m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=.45;}   /* lamps glow a little */
+    if(m.name==='lamp'&&m.map){m.emissiveMap=m.map;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=0;lampMats.push(m);}   /* lamps glow; they flicker on when the car arrives */
     ['map','normalMap','roughnessMap','metalnessMap'].forEach(function(k){if(m[k])m[k].anisotropy=maxAniso;});
     m.needsUpdate=true;return m;
   }
   function plain(m){    /* flat mode: same colour, no reflections */
-    return new THREE.MeshLambertMaterial({map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0,side:THREE.DoubleSide});
+    var n=new THREE.MeshLambertMaterial({map:m.map||null,color:m.color?m.color.clone():new THREE.Color(1,1,1),transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0,side:THREE.DoubleSide});
+    n.name=m.name;return n;
   }
 
   /* ---- paint picker: also recolours the page accent ---- */
-  var paintMats=[bodyMat];
+  var paintMats=[bodyMat],paintTarget=paintColor.clone();
   var swatches=document.querySelectorAll('.paint button'),pname=document.getElementById('pname');
   Array.prototype.forEach.call(swatches,function(btn){btn.addEventListener('click',function(){
-    bodyMat.color.set(btn.getAttribute('data-c')).convertSRGBToLinear();   /* hex is sRGB, the renderer is linear */
-    paintMats.forEach(function(m){m.color.copy(bodyMat.color);});
+    paintTarget.set(btn.getAttribute('data-c')).convertSRGBToLinear();   /* hex is sRGB, the renderer is linear */
+    flash=1;
     Array.prototype.forEach.call(swatches,function(b){b.setAttribute('aria-pressed',b===btn?'true':'false')});
     pname.textContent=btn.getAttribute('data-n');
     if(btn.getAttribute('data-a')){root.style.setProperty('--accent',btn.getAttribute('data-a'));root.style.setProperty('--accent-rgb',btn.getAttribute('data-r'));}
@@ -174,6 +203,16 @@
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nvarying float vFloorY;')
       .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a*=0.24*clamp(1.0+vFloorY*1.1,0.0,1.0);');
+  }
+  function makeSpinners(R){
+    R.updateMatrixWorld(true);
+    var wheels=[];
+    R.traverse(function(o){var m=o.material;if(o.isMesh&&m&&!Array.isArray(m)&&m.name==='wheel')wheels.push(o);});
+    wheels.forEach(function(mesh){
+      var ctr=new THREE.Box3().setFromObject(mesh).getCenter(new V());   /* centre of a round wheel = its hub */
+      var pivot=new THREE.Group();pivot.position.copy(R.worldToLocal(ctr));
+      R.add(pivot);pivot.updateMatrixWorld(true);pivot.attach(mesh);spinners.push(pivot);
+    });
   }
   function addReflection(car){
     var mirror=car.clone(true);
@@ -189,6 +228,7 @@
     });
     mirror.scale.y*=-1;mirror.position.y=-car.position.y;
     scene.add(mirror);
+    return mirror;
   }
 
   /* ---- loading: tries the small model first, falls back to the original, shows real progress ---- */
@@ -240,8 +280,14 @@
     box.setFromObject(car);var c=box.getCenter(new V());
     car.position.x-=c.x;car.position.z-=c.z;car.position.y-=box.min.y;
     scene.add(car);
-    if(FLOOR&&REALISTIC&&canvas.clientWidth>=720&&(navigator.hardwareConcurrency||4)>=4){try{addReflection(car);}catch(err){console.warn('floor reflection skipped',err);}}
-    ready=true;
+    var mirror=null;
+    car.updateMatrixWorld(true);
+    if(FLOOR&&REALISTIC&&canvas.clientWidth>=720&&(navigator.hardwareConcurrency||4)>=4){try{mirror=addReflection(car);}catch(err){console.warn('floor reflection skipped',err);}}
+    if(!reduce){
+      try{makeSpinners(car);if(mirror)makeSpinners(mirror);}catch(err){console.warn('wheel spin skipped',err);}
+      introSpin=.5;
+    }
+    introT0=performance.now();ready=true;
     if(!painted)say('Body paint not applied: no part named material_20 in this model');
     else loadEl.className='done';
   }
@@ -265,16 +311,21 @@
   var S=[{p:[0,1,4],t:[0,.4,1.2],f:32},{p:[1.5,.9,4],t:[.72,.44,1.75],f:26},{p:[5.3,.85,.4],t:[0,.45,0],f:30},{p:[-2.8,1.2,-4.6],t:[0,.5,-1.4],f:30}],k=1;
   function ease(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}
   var tp=new V(),tt=new V(),a=new V(),b=new V();
-  function place(p){
+  function place(p,now){
     var s=Math.min(2.999,p*3),i=Math.floor(s),e=ease(s-i),A=S[i],B=S[i+1];
     a.set(A.p[0],A.p[1],A.p[2]);b.set(B.p[0],B.p[1],B.p[2]);tp.lerpVectors(a,b,e);
     a.set(A.t[0],A.t[1],A.t[2]);b.set(B.t[0],B.t[1],B.t[2]);tt.lerpVectors(a,b,e);
     tp.sub(tt).multiplyScalar(k).add(tt);
     var m=(i===0?1-e:0)*(reduce?0:1);
     tp.x+=mx*.7*m;tp.y+=-my*.3*m;
-    if(orbitCur){   /* swing around the car, keeping it centred */
-      var o=Math.min(1,Math.abs(orbitCur)*1.2),c=Math.cos(orbitCur),sn=Math.sin(orbitCur),x=tp.x,z=tp.z;
-      tp.x=x*c+z*sn;tp.z=-x*sn+z*c;tt.x*=1-o;tt.z*=1-o;
+    var w=Math.max(0,1-p*8);   /* gentle idle sway while the car is still in the opening view */
+    if(!reduce){tp.x+=Math.sin(now*.00042)*.05*w;tp.y+=Math.sin(now*.0006)*.02*w;}
+    tp.sub(tt).multiplyScalar(1+(1-introE)*.45).add(tt);   /* arrival: start far back and glide in */
+    var yaw=orbitCur-(1-introE)*.55;   /* ...while swinging round from the side */
+    if(yaw){   /* swing around the car, keeping it centred */
+      var c=Math.cos(yaw),sn=Math.sin(yaw),x=tp.x,z=tp.z;
+      tp.x=x*c+z*sn;tp.z=-x*sn+z*c;
+      if(orbitCur){var o=Math.min(1,Math.abs(orbitCur)*1.2);tt.x*=1-o;tt.z*=1-o;}
     }
     camera.position.copy(tp);camera.lookAt(tt);
     camera.fov=A.f+(B.f-A.f)*e;camera.updateProjectionMatrix();
@@ -292,11 +343,18 @@
 
   (function loop(){
     requestAnimationFrame(loop);
+    var now=performance.now();
     cur+=(target-cur)*(reduce?1:.08);
     if(cur<.9)orbit=0;
+    if(introT0&&introE<1){var q=Math.min(1,(now-introT0)/2600);introE=1-Math.pow(1-q,3);}
+    if(!reduce)canvas.style.opacity=introE<1?introE:'';
+    if(lampMats.length&&introT0){var ms=now-introT0,lf=ms<700?0:ms<1100?(Math.floor(ms/65)%2?1:.12):ms<1300?.25:1;lampMats.forEach(function(m){m.emissiveIntensity=.45*lf;});}
+    bodyMat.color.lerp(paintTarget,reduce?1:.1);paintMats.forEach(function(m){if(m!==bodyMat)m.color.copy(bodyMat.color);});
+    if(REALISTIC){flash*=.94;bodyMat.envMapIntensity=REFLECT*(1+(reduce?0:.1*Math.sin(now*.0009)+flash*.9));}
+    if(spinners.length){introSpin*=.94;wheelAngle+=(cur*40-wheelAngle)*.12+introSpin;spinners.forEach(function(p){p.rotation.x=wheelAngle;});}
     orbitCur+=(orbit-orbitCur)*(reduce?1:.1);
     ui(cur);
     if(window.scrollY>track.offsetTop+track.offsetHeight)return;   /* hero is off screen: don't draw */
-    place(cur);renderer.render(scene,camera);
+    place(cur,now);renderer.render(scene,camera);
   })();
 })();

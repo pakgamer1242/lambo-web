@@ -94,6 +94,58 @@
   });
 })();
 
+/* ===== easier navigation: page rail, animated jumps, fly to the car's camera stops ===== */
+(function(){
+  var root=document.documentElement,track=document.querySelector('.track'),rail=document.getElementById('rail');
+  if(!track)return;
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches,anim=0,ticking=false;
+  function heroY(k){return track.offsetTop+(k/3)*.92*(track.offsetHeight-window.innerHeight);}   /* scroll position of camera stop k: 0 front, 1 headlamp, 2 flank, 3 rear */
+  function endAnim(){cancelAnimationFrame(anim);root.style.scrollBehavior='';['wheel','touchstart','keydown'].forEach(function(n){window.removeEventListener(n,endAnim);});}
+  function scrollToY(y){
+    endAnim();
+    y=Math.max(0,Math.round(y));
+    var y0=window.scrollY,d=y-y0;
+    if(reduce||Math.abs(d)<4){window.scrollTo(0,y);return;}
+    var dur=Math.min(1400,520+Math.abs(d)*.16),t0=performance.now();
+    root.style.scrollBehavior='auto';
+    ['wheel','touchstart','keydown'].forEach(function(n){window.addEventListener(n,endAnim,{passive:true});});   /* any manual scroll takes over */
+    (function step(now){
+      var q=Math.min(1,(now-t0)/dur),e=q<.5?4*q*q*q:1-Math.pow(-2*q+2,3)/2;
+      window.scrollTo(0,y0+d*e);
+      if(q<1)anim=requestAnimationFrame(step);else endAnim();
+    })(t0);
+  }
+  window.venenoGo=function(k){scrollToY(heroY(k));};
+  var btns=[].slice.call(document.querySelectorAll('#rail button')),secs=[];
+  btns.forEach(function(b,i){
+    var g=b.getAttribute('data-go'),hero=g.charAt(0)==='h';
+    if(!hero){var el=document.getElementById(g);if(el)secs.push({i:i,el:el});}
+    b.addEventListener('click',function(){
+      if(hero)scrollToY(heroY(+g.slice(1)));
+      else{var t=document.getElementById(g);if(t)scrollToY(t.getBoundingClientRect().top+window.scrollY);}
+    });
+  });
+  function mark(){
+    ticking=false;
+    var y=window.scrollY,vh=window.innerHeight,end=track.offsetTop+track.offsetHeight,idx;
+    if(y<end-vh*.5){var p=Math.min(1,Math.max(0,(y-track.offsetTop)/(track.offsetHeight-vh)/.92));idx=Math.round(p*3);}
+    else{idx=3;secs.forEach(function(s){if(s.el.getBoundingClientRect().top<vh*.45)idx=s.i;});}
+    btns.forEach(function(b,i){var on=i===idx;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','location');else b.removeAttribute('aria-current');});
+    if(rail)rail.classList.toggle('hint',y<40);
+  }
+  window.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(mark);}},{passive:true});
+  window.addEventListener('resize',mark);mark();
+  /* links like #story glide there instead of racing through the whole hero */
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;
+    var id=a.getAttribute('href').slice(1),el=id==='top'?null:document.getElementById(id);
+    if(id!=='top'&&!el)return;
+    e.preventDefault();
+    scrollToY(el?el.getBoundingClientRect().top+window.scrollY:0);
+    if(history.replaceState)history.replaceState(null,'','#'+id);
+  });
+})();
+
 /* ===== 3D scene ===== */
 (function(){
   var root=document.documentElement;
@@ -319,7 +371,7 @@
   },30);
 
   /* ---- engine: start button, crank and catch, idle, hold-to-rev, synthesised V12 sound ---- */
-  var eng={state:'off',t0:0,rpm:0,rev:false},IDLE=900,REDLINE=8400,lampBoost=0,soundOn=true,shown=-1;
+  var eng={state:'off',t0:0,rpm:0,rev:false,thr:0,cut:false,cutT:0,wasRev:false},IDLE=900,REDLINE=8400,lampBoost=0,soundOn=true,shown=-1,shakeAmp=0,kick=0;
   var elStart=document.getElementById('start'),elStartTxt=document.getElementById('startTxt'),elRev=document.getElementById('rev'),elSnd=document.getElementById('snd'),elRpm=document.getElementById('rpmNum'),elBar=document.getElementById('rpmBar');
   var AC=null,au=null;
   function audioInit(){
@@ -327,28 +379,53 @@
     if(!AC)AC=new Ctx();
     if(AC.state==='suspended')AC.resume();
     if(au)return;
+    /* chain: harmonic oscillators -> soft saturation -> exhaust resonances -> brightness filter -> limiter cut -> master */
     var master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
-    var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=400;lp.Q.value=.8;lp.connect(master);
-    var parts=[['sawtooth',1,.5,0],['sawtooth',2.005,.26,6],['square',.5,.38,-4],['triangle',3.01,.14,3]].map(function(d){
-      var o=AC.createOscillator();o.type=d[0];o.detune.value=d[3];var g=AC.createGain();g.gain.value=d[2];o.connect(g);g.connect(lp);o.start();return{o:o,m:d[1]};
+    var cut=AC.createGain();cut.gain.value=1;cut.connect(master);
+    var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.Q.value=.7;lp.connect(cut);
+    function peak(f,q,g,next){var b=AC.createBiquadFilter();b.type='peaking';b.frequency.value=f;b.Q.value=q;b.gain.value=g;b.connect(next);return b;}
+    var f3=peak(1250,1.2,4,lp),f2=peak(420,1.6,5,f3),f1=peak(140,1.1,7,f2);
+    var curve=new Float32Array(1024);for(var i=0;i<1024;i++){var x=i/512-1;curve[i]=Math.tanh(x*2.4)/Math.tanh(2.4);}
+    var shaper=AC.createWaveShaper();shaper.curve=curve;shaper.oversample='2x';shaper.connect(f1);
+    var pre=AC.createGain();pre.gain.value=.6;pre.connect(shaper);
+    function wave(n,amp){var re=new Float32Array(n+1),im=new Float32Array(n+1);for(var k=1;k<=n;k++)im[k]=amp(k);return AC.createPeriodicWave(re,im);}
+    var wFire=wave(24,function(k){return 1/Math.pow(k,1.2)*(k%2?1:.85);});   /* the bark of a firing pulse train */
+    var wLump=wave(14,function(k){return 1/k;});                            /* once-per-turn lumpiness */
+    var parts=[[wFire,1,.5],[wFire,1.004,.3],[wLump,1/6,.3],[wFire,.5,.2],[wFire,2,.1]].map(function(d){
+      var o=AC.createOscillator();o.setPeriodicWave(d[0]);var g=AC.createGain();g.gain.value=d[2];o.connect(g);g.connect(pre);o.start();return{o:o,m:d[1]};
     });
-    var buf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),ch=buf.getChannelData(0);for(var i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;
+    var buf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),ch=buf.getChannelData(0);for(var q=0;q<ch.length;q++)ch[q]=Math.random()*2-1;
     var ns=AC.createBufferSource();ns.buffer=buf;ns.loop=true;
-    var nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=500;nf.Q.value=.7;
-    var ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(lp);ns.start();
-    var st=AC.createOscillator();st.type='sawtooth';var sg=AC.createGain();sg.gain.value=0;st.connect(sg);sg.connect(master);st.start();
-    au={master:master,lp:lp,parts:parts,nf:nf,ng:ng,ns:ns,st:st,sg:sg};
+    var nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=700;nf.Q.value=.6;
+    var ng=AC.createGain();ng.gain.value=0;ns.connect(nf);nf.connect(ng);ng.connect(f2);ns.start();   /* intake and exhaust rush */
+    var st=AC.createOscillator();st.type='sawtooth';
+    var stl=AC.createBiquadFilter();stl.type='lowpass';stl.frequency.value=900;
+    var sg=AC.createGain();sg.gain.value=0;st.connect(stl);stl.connect(sg);sg.connect(master);st.start();
+    au={master:master,cut:cut,lp:lp,pre:pre,parts:parts,nf:nf,ng:ng,ns:ns,st:st,sg:sg};
   }
   function audioUpdate(){
     if(!au)return;
-    var t=AC.currentTime,r=eng.rpm,n=Math.min(1,r/REDLINE),f=Math.max(18,r/60*6),on=soundOn&&eng.state!=='off';   /* a V12 fires 6 times per turn */
+    var t=AC.currentTime,r=eng.rpm,n=Math.min(1,r/REDLINE),thr=eng.thr,f=Math.max(14,r/60*6),on=soundOn&&eng.state!=='off';   /* a V12 fires 6 times per turn */
     au.parts.forEach(function(p){p.o.frequency.setTargetAtTime(f*p.m,t,.03);});
-    au.lp.frequency.setTargetAtTime(300+r*.5,t,.05);
-    au.nf.frequency.setTargetAtTime(250+r*.18,t,.05);
-    au.ng.gain.setTargetAtTime(on?.04+n*.2:0,t,.08);
-    au.master.gain.setTargetAtTime(on?Math.min(.3,.12+n*.2):0,t,.05);
+    au.lp.frequency.setTargetAtTime(700+n*3600+thr*2400,t,.06);   /* brighter with revs and with throttle */
+    au.pre.gain.setTargetAtTime(.55+thr*.9+n*.35,t,.08);          /* more growl under load */
+    au.nf.frequency.setTargetAtTime(500+r*.35,t,.06);
+    au.ng.gain.setTargetAtTime(on?.012+n*.05+thr*n*.16:0,t,.08);
+    au.cut.gain.setTargetAtTime(eng.cut?.3:1,t,.012);             /* rev limiter flutter */
+    au.master.gain.setTargetAtTime(on?Math.min(.3,.14+n*.08+thr*.08):0,t,.05);
     au.st.frequency.setTargetAtTime(150+r*1.4,t,.03);
     au.sg.gain.setTargetAtTime(on&&eng.state==='crank'?.05:0,t,.04);
+  }
+  function pops(count){   /* crackle on the overrun when you lift off */
+    if(!AC||!au||!soundOn)return;
+    var t0=AC.currentTime;
+    for(var i=0;i<count;i++){
+      var t=t0+.04+Math.random()*.9,s=AC.createBufferSource();s.buffer=au.ns.buffer;
+      var g=AC.createGain(),amp=.12+Math.random()*.2;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.004);g.gain.exponentialRampToValueAtTime(.001,t+.07+Math.random()*.06);
+      var f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=500+Math.random()*900;
+      s.connect(f);f.connect(g);g.connect(au.master);s.start(t,Math.random());s.stop(t+.2);
+    }
   }
   function thump(v){   /* the bang when the engine catches */
     if(!AC||!au||!soundOn)return;
@@ -382,6 +459,7 @@
   document.addEventListener('visibilitychange',function(){if(document.hidden)stopEngine();});
   function engineStep(now){
     var dt=now-eng.t0;
+    if(eng.state!=='run'){eng.thr*=.9;eng.cut=false;eng.wasRev=false;}
     if(eng.state==='crank'){
       eng.rpm=60+180*Math.min(1,dt/500)+Math.sin(dt*.04)*40;
       if(dt>1000){eng.state='catch';eng.t0=now;thump(.5);}
@@ -389,8 +467,19 @@
       eng.rpm=IDLE+(2200-IDLE)*Math.exp(-dt/380);
       if(dt>1600){eng.state='run';syncEngineUI();}
     }else if(eng.state==='run'){
-      var tg=eng.rev?REDLINE*.88:IDLE+Math.sin(now*.0021)*18+Math.sin(now*.0047)*10;
-      eng.rpm+=(tg-eng.rpm)*(eng.rev?.045:.06);
+      var tg;
+      if(eng.wasRev&&!eng.rev&&eng.rpm>3500)pops(3+Math.round(eng.rpm/2500));   /* crackle on lift-off */
+      eng.wasRev=eng.rev;
+      if(eng.rev){
+        eng.thr+=(1-eng.thr)*.18;
+        if(!eng.cut&&eng.rpm>REDLINE*.965){eng.cut=true;eng.cutT=now;}   /* rev limiter: a brief fuel cut, then back on */
+        else if(eng.cut&&now-eng.cutT>45)eng.cut=false;
+        tg=eng.cut?REDLINE*.9:REDLINE*.99;
+      }else{
+        eng.cut=false;eng.thr+=(0-eng.thr)*.1;
+        tg=IDLE+Math.sin(now*.0021)*18+Math.sin(now*.0047)*10;
+      }
+      eng.rpm+=(tg-eng.rpm)*(eng.rev?(eng.cut?.25:(eng.rpm>REDLINE*.9?.14:.05)):.06);
     }else if(eng.state==='stopping'){
       eng.rpm*=.93;
       if(eng.rpm<40){eng.rpm=0;eng.state='off';audioStop();syncEngineUI();}
@@ -402,15 +491,43 @@
     lampBoost+=(lt-lampBoost)*.08;
     pools.forEach(function(m){m.material.opacity=lampBoost*.55;});
     /* the whole car trembles, more as the revs climb */
-    var a=eng.rpm>0&&!reduce?.0012+.0045*n:0,n1=Math.sin(now*.083)+Math.sin(now*.151+2.1),n2=Math.sin(now*.097+.7)+Math.sin(now*.173+4.2);
+    shakeAmp+=((eng.rpm>0&&!reduce?.0007+.0016*n*n:0)-shakeAmp)*.08;   /* smoothed, so the car never jumps */
+    kick+=((eng.cut?1:0)-kick)*.3;
+    var a=shakeAmp,n1=Math.sin(now*.031)+Math.sin(now*.057+2.1),n2=Math.sin(now*.037+.7)+Math.sin(now*.071+4.2);
     if(carObj&&carBase){
-      carObj.position.set(carBase.x+n1*a*.5,carBase.y+n2*a,carBase.z);
+      carObj.position.set(carBase.x+n1*a*.5,carBase.y+n2*a,carBase.z-kick*.0025);
       if(mirrorObj)mirrorObj.position.set(carObj.position.x,-carObj.position.y,carObj.position.z);
     }
     shkx=n1*a*.3;shky=n2*a*.3;
     var sh=Math.round(eng.rpm/10)*10;
-    if(sh!==shown){shown=sh;if(elRpm)elRpm.textContent=sh;if(elBar)elBar.style.transform='scaleX('+n+')';}
+    if(sh!==shown){shown=sh;if(elRpm)elRpm.textContent=sh;if(elBar)elBar.style.transform='scaleX('+n+')';root.style.setProperty('--rev',n.toFixed(3));}
     return n;
+  }
+
+  /* ---- pins on the car: each one flies to that part's camera stop ---- */
+  var hv=new V(),hn=new V();
+  var hots=[].slice.call(document.querySelectorAll('.hot')).map(function(el){
+    var p=el.getAttribute('data-p').split(',').map(Number),nn=el.getAttribute('data-n').split(',').map(Number);
+    el.addEventListener('click',function(){if(window.venenoGo)window.venenoGo(+el.getAttribute('data-stop'));});
+    return{el:el,p:new V(p[0],p[1],p[2]),n:new V(nn[0],nn[1],nn[2]).normalize(),stop:+el.getAttribute('data-stop'),o:-1,x:0,y:0};
+  });
+  function placeHots(p){
+    var w=canvas.clientWidth,h=canvas.clientHeight,show=ready&&introE>.95&&p<.95;
+    hots.forEach(function(pt){
+      var o=0;
+      if(show){
+        hv.copy(pt.p).project(camera);
+        hn.copy(camera.position).sub(pt.p).normalize();
+        var facing=hn.dot(pt.n);   /* above 0 when the pin faces the camera, so pins on the far side stay hidden */
+        if(hv.z<1&&Math.abs(hv.x)<.94&&Math.abs(hv.y)<.9&&facing>.12&&Math.abs(p-pt.stop/3)>.07)o=Math.min(1,(facing-.12)*4);
+        pt.x=(hv.x*.5+.5)*w;pt.y=(-hv.y*.5+.5)*h;
+      }
+      if(pt.o===0&&o===0)return;
+      pt.o=o;
+      pt.el.style.opacity=o.toFixed(2);pt.el.style.pointerEvents=o>.5?'auto':'none';pt.el.tabIndex=o>.5?0:-1;
+      pt.el.classList.toggle('flip',pt.x>w*.58);
+      pt.el.style.transform='translate3d('+pt.x.toFixed(1)+'px,'+pt.y.toFixed(1)+'px,0)';
+    });
   }
 
   /* ---- drag (or arrow keys) to look around the car once the scroll reaches the end ---- */
@@ -465,12 +582,12 @@
     if(cur<.85&&eng.state!=='off')stopEngine();   /* scrolled away: switch the engine off */
     if(introT0&&introE<1){var q=Math.min(1,(now-introT0)/2600);introE=1-Math.pow(1-q,3);}
     if(!reduce)canvas.style.opacity=introE<1?introE:'';
-    if(lampMats.length&&introT0){var ms=now-introT0,lf=ms<700?0:ms<1100?(Math.floor(ms/65)%2?1:.12):ms<1300?.25:1;lampMats.forEach(function(m){m.emissiveIntensity=.45*lf+lampBoost*(.7+.5*rn);});}
+    if(lampMats.length&&introT0){var ms=now-introT0,lf=ms<700?0:ms<1100?(Math.floor(ms/65)%2?1:.12):ms<1300?.25:1;lampMats.forEach(function(m){m.emissiveIntensity=Math.min(1.15,.45*lf+lampBoost*(.5+.35*rn));});}
     bodyMat.color.lerp(paintTarget,reduce?1:.1);paintMats.forEach(function(m){if(m!==bodyMat)m.color.copy(bodyMat.color);});
-    if(REALISTIC){flash*=.94;bodyMat.envMapIntensity=REFLECT*(1+(reduce?0:.1*Math.sin(now*.0009)+flash*.9+rn*.12*Math.sin(now*.05)));}
+    if(REALISTIC){flash*=.94;bodyMat.envMapIntensity=REFLECT*(1+(reduce?0:.1*Math.sin(now*.0009)+flash*.9+rn*.06));}
     orbitCur+=(orbit-orbitCur)*(reduce?1:.1);
     ui(cur);
     if(window.scrollY>track.offsetTop+track.offsetHeight)return;   /* hero is off screen: don't draw */
-    place(cur,now);renderer.render(scene,camera);
+    place(cur,now);renderer.render(scene,camera);placeHots(cur);
   })();
 })();

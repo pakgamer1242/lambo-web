@@ -8,23 +8,38 @@
 <meta property="og:title" content="Veneno | Lamborghini">
 <meta property="og:description" content="A 750 PS V12 racing prototype with a number plate. An interactive 3D showcase.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1424'/%3E%3Cpath d='M14 18h12l6 22 6-22h12L36 50h-8z' fill='%23b4c3ee'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='26' fill='%230f1424'/%3E%3Cpolygon points='22,30 36,30 60,58 84,30 98,30 66,66 66,98 54,98 54,66' fill='%23b4c3ee' transform='translate(2 0)'/%3E%3C/svg%3E">
 <meta name="description" content="Lamborghini Veneno: 750 PS V12, carbon monocoque, 355 km/h. A road-legal racing prototype built to celebrate fifty years of Lamborghini.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preload" href="lamborghini_venevo.lite.glb?v=1" as="fetch" crossorigin>
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <noscript><style>.fallback{display:block}#gl,#load{display:none}</style></noscript>
 </head>
 <body>
 <div id="prog" aria-hidden="true"></div>
+<div class="rail hint" id="rail" role="navigation" aria-label="Jump to a part of the page">
+ <button type="button" data-go="h0"><span>Overview</span></button>
+ <button type="button" data-go="h1"><span>Headlamps</span></button>
+ <button type="button" data-go="h2"><span>Fenders</span></button>
+ <button type="button" data-go="h3"><span>Rear</span></button>
+ <button type="button" data-go="story"><span>The Bull</span></button>
+ <button type="button" data-go="engineering"><span>Engineering</span></button>
+ <button type="button" data-go="specs"><span>Performance</span></button>
+ <button type="button" data-go="rarity"><span>Rarity</span></button>
+</div>
 <section class="track" id="top">
  <div class="stage">
   <canvas id="gl" aria-label="Interactive 3D model of the Lamborghini Veneno. Scroll to circle the car."></canvas>
-  <nav aria-label="Main"><a class="brand" href="#top">Veneno</a>
+  <nav aria-label="Main"><span class="navfx" aria-hidden="true"><i></i><i></i><b></b></span><a class="brand" href="#top" aria-label="Veneno, back to top"><svg class="logo" viewBox="0 0 120 120" aria-hidden="true"><defs><polygon id="lgY" points="22,30 36,30 60,58 84,30 98,30 66,66 66,98 54,98 54,66"/><clipPath id="lgC"><use href="#lgY"/></clipPath></defs><path class="hex" pathLength="100" d="M60 6 L108 33 L108 87 L60 114 L12 87 L12 33 Z"/><use href="#lgY" class="y"/><g clip-path="url(#lgC)"><rect class="sw" x="20" y="20" width="14" height="90"/></g></svg><span>Veneno</span></a>
    <ul><li><a href="#story">The Bull</a></li><li><a href="#engineering">Engineering</a></li><li><a href="#specs">Performance</a></li><li><a href="#rarity">Rarity</a></li></ul>
    <a class="reserve" href="#rarity">Provenance</a></nav>
+  <div class="hots" id="hots">
+   <button class="hot" type="button" data-stop="1" data-p="0.72,0.5,1.75" data-n="0.45,0.25,1"><i></i><span>Y-shaped headlamps</span></button>
+   <button class="hot" type="button" data-stop="2" data-p="0.9,0.62,1.1" data-n="0.6,0.5,0.6"><i></i><span>Fenders set apart</span></button>
+   <button class="hot" type="button" data-stop="3" data-p="0,0.75,-2" data-n="0,0.4,-1"><i></i><span>Rear for downforce</span></button>
+  </div>
   <div class="copy" id="copy"><p class="tag">Lamborghini Veneno Roadster</p>
    <h1 aria-label="A racing prototype with a registration plate."><span><i>A racing</i></span><span><i>prototype with</i></span><span><i>a number plate.</i></span></h1>
    <p class="lede">The open-top Veneno carries a 750 PS V12 in a carbon-fibre shell shaped by airflow alone. Only nine were ever built.</p></div>
@@ -91,6 +106,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="script.js?v=19"></script>
+<script src="script.js?v=20"></script>
 </body>
 </html>

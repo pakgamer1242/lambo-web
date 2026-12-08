@@ -214,6 +214,89 @@
   var EXD={'material_20':[0,1.7,0],'material_3':[0,1.3,0],'material_9':[0,1,0],'material_15':[0,.75,0],'material_17':[0,.5,0],'material':[0,.3,.3],'lamp':[0,.9,0],'Vt_Liu':[0,.9,0],'Vt_Liu.001':[0,.9,-.5],'Vt_Liu.002':[0,.9,0],'glass':[0,1.2,0],'logo':[0,1,0],'material_18':[0,.2,-.7],'engine':[0,.25,-1.1],'material_10':[0,.15,0],'material_11':[0,.05,0],'material_12':[0,.4,0]};   /* exploded view: how far each part lifts or slides */
   var VIEWS={int:{p:[.9,1.6,-1],t:[0,.35,.3],f:38},eng:{p:[-1.9,1.9,-4.3],t:[0,.6,-1.3],f:32},ex:{p:[6.2,3,6.4],t:[0,.9,.1],f:32}};
   var partMats={},ghostMats=[],exItems=[],selMats=[],engHot=[],engHotOn=false,mode='ext',xray=0,xrayCur=0,xrayShown=-1,exploded=0,exCur=0,exShown=0,viewE=0,hlColor=new THREE.Color('#b4c3ee');
+
+  /* ---- doors, hood and engine cover: the model is one fused shell, so each lid is cut out of the body panels
+         at load time along the boxes below (car coordinates: x sideways, y up, z forward, car is 4.4 long).
+         Add ?regions=1 to the page address to see the boxes and tune them. ---- */
+  var LIDS={
+    doorL:{name:'left door',box:{min:[.5,.2,-.82],max:[1.2,.95,.7]},hinge:[.9,.2,.7],ax:1.05,tz:-.3},
+    doorR:{name:'right door',box:{min:[-1.2,.2,-.82],max:[-.5,.95,.7]},hinge:[-.9,.2,.7],ax:1.05,tz:.3},
+    hood:{name:'hood',box:{min:[-.55,.4,.9],max:[.55,1.1,1.85]},hinge:[0,.62,.9],ax:-.95,tz:0},
+    cover:{name:'engine cover',box:{min:[-.55,.62,-1.85],max:[.55,1.1,-.55]},hinge:[0,.8,-.55],ax:.9,tz:0}
+  };
+  var CARVE={'material_3':1,'material_9':1,'material_15':1,'material_17':1,'material_20':1};
+  var lids={},AXX=new THREE.Vector3(1,0,0),AXZ=new THREE.Vector3(0,0,1),qa=new THREE.Quaternion(),qb=new THREE.Quaternion();
+  function clipPoly(poly,axis,val,keepLess){   /* keep the part of a polygon on one side of an axis-aligned plane */
+    var out=[],n=poly.length;
+    for(var i=0;i<n;i++){
+      var p=poly[i],q=poly[(i+1)%n],dp=keepLess?val-p[axis]:p[axis]-val,dq=keepLess?val-q[axis]:q[axis]-val;
+      if(dp>=0)out.push(p);
+      if((dp>=0)!==(dq>=0)){var t=dp/(dp-dq),c=new Array(8);for(var k=0;k<8;k++)c[k]=p[k]+(q[k]-p[k])*t;out.push(c);}
+    }
+    return out;
+  }
+  function splitBox(poly,box,inside,outside){   /* inside the box -> inside[], the rest -> outside[] */
+    var cur=poly;
+    for(var ax=0;ax<3;ax++)for(var s=0;s<2;s++){
+      if(cur.length<3)return;
+      var val=s?box.max[ax]:box.min[ax],keep=clipPoly(cur,ax,val,!!s),drop=clipPoly(cur,ax,val,!s);
+      if(drop.length>=3)outside.push(drop);
+      cur=keep;
+    }
+    if(cur.length>=3)inside.push(cur);
+  }
+  function carveLids(car){
+    car.updateMatrixWorld(true);
+    var inv=new THREE.Matrix4().copy(car.matrixWorld).invert(),ids=Object.keys(LIDS),tv=new V();
+    function polyGeo(polys,hasUV){
+      var pos=[],nor=[],uv=[];
+      polys.forEach(function(p){for(var i=1;i<p.length-1;i++)[p[0],p[i],p[i+1]].forEach(function(q){
+        tv.set(q[0],q[1],q[2]).applyMatrix4(inv);pos.push(tv.x,tv.y,tv.z);nor.push(q[3],q[4],q[5]);uv.push(q[6],q[7]);
+      });});
+      var g=new THREE.BufferGeometry();
+      g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+      if(hasUV)g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+      return g;
+    }
+    function lidFor(id){
+      if(lids[id])return lids[id];
+      var piv=new THREE.Object3D(),hl=new V(LIDS[id].hinge[0],LIDS[id].hinge[1],LIDS[id].hinge[2]).applyMatrix4(inv);
+      piv.position.copy(hl);car.add(piv);
+      return lids[id]={pivot:piv,hl:hl,open:0,cur:0,shown:0};
+    }
+    var list=[];car.traverse(function(o){if(o.isMesh&&CARVE[o.userData.part])list.push(o);});
+    list.forEach(function(o){
+      var g=o.geometry,P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv,I=g.index,n=I?I.count:P.count;
+      var mw=o.matrixWorld,nmw=new THREE.Matrix3().getNormalMatrix(mw),v=new V(),rest=[],bucket={};
+      ids.forEach(function(id){bucket[id]=[];});
+      function vert(i){
+        v.fromBufferAttribute(P,i).applyMatrix4(mw);var r=[v.x,v.y,v.z,0,1,0,0,0];
+        if(N){v.fromBufferAttribute(N,i).applyMatrix3(nmw).normalize();r[3]=v.x;r[4]=v.y;r[5]=v.z;}
+        if(U){r[6]=U.getX(i);r[7]=U.getY(i);}
+        return r;
+      }
+      for(var t=0;t<n;t+=3){
+        var a=vert(I?I.getX(t):t),b=vert(I?I.getX(t+1):t+1),c=vert(I?I.getX(t+2):t+2),hit=false;
+        for(var q=0;q<ids.length&&!hit;q++){
+          var bx=LIDS[ids[q]].box;hit=true;
+          for(var ax=0;ax<3;ax++){var lo=Math.min(a[ax],b[ax],c[ax]),hi=Math.max(a[ax],b[ax],c[ax]);if(hi<bx.min[ax]||lo>bx.max[ax]){hit=false;break;}}
+        }
+        if(!hit){rest.push([a,b,c]);continue;}
+        var cur=[[a,b,c]];
+        ids.forEach(function(id){var nxt=[];cur.forEach(function(poly){splitBox(poly,LIDS[id].box,bucket[id],nxt);});cur=nxt;});
+        cur.forEach(function(p){rest.push(p);});
+      }
+      if(!ids.some(function(id){return bucket[id].length;}))return;   /* nothing of this panel is inside a lid */
+      var body=new THREE.Mesh(polyGeo(rest,!!U),o.material);body.userData.part=o.userData.part;car.add(body);
+      ids.forEach(function(id){
+        if(!bucket[id].length)return;
+        var L=lidFor(id),m=new THREE.Mesh(polyGeo(bucket[id],!!U),o.material);
+        m.userData.part=o.userData.part;m.position.copy(L.hl).negate();L.pivot.add(m);
+      });
+      o.parent.remove(o);
+    });
+    if(/[?&]regions=1/.test(location.search))ids.forEach(function(id){var b=LIDS[id].box;scene.add(new THREE.Box3Helper(new THREE.Box3(new V(b.min[0],b.min[1],b.min[2]),new V(b.max[0],b.max[1],b.max[2])),0xff3366));});
+  }
   function viewDef(){return mode==='int'?VIEWS.int:mode==='eng'?VIEWS.eng:VIEWS.ex;}
   function collectParts(car){
     car.traverse(function(o){
@@ -404,6 +487,7 @@
     scene.add(car);
     var mirror=null;
     car.updateMatrixWorld(true);
+    try{carveLids(car);}catch(err){console.warn('doors, hood and engine cover skipped',err);}
     collectParts(car);
     if(FLOOR&&REALISTIC&&canvas.clientWidth>=720&&(navigator.hardwareConcurrency||4)>=4){try{mirror=addReflection(car);}catch(err){console.warn('floor reflection skipped',err);}}
     carObj=car;mirrorObj=mirror;carBase=car.position.clone();
@@ -638,17 +722,32 @@
   });
   window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!elPart.hidden)showPart(null);});
 
+  function syncLids(){   /* pin labels and the Open all button follow the real state */
+    var any=false;
+    [].forEach.call(document.querySelectorAll('.hot[data-open]'),function(el){
+      var id=el.getAttribute('data-open'),L=lids[id];if(!L)return;
+      el.querySelector('span').textContent=(L.open?'Close ':'Open ')+LIDS[id].name;el.setAttribute('aria-pressed',L.open?'true':'false');
+    });
+    Object.keys(lids).forEach(function(id){if(lids[id].open)any=true;});
+    var b=document.getElementById('openall');if(b){b.textContent=any?'Close all':'Open all';b.setAttribute('aria-pressed',any?'true':'false');}
+  }
+  var elAll=document.getElementById('openall');
+  if(elAll)elAll.addEventListener('click',function(){
+    var ids=Object.keys(lids),any=ids.some(function(id){return lids[id].open;});
+    ids.forEach(function(id){lids[id].open=any?0:1;});syncLids();
+  });
   /* ---- pins on the car: each one flies to that part's camera stop ---- */
   var hv=new V(),hn=new V();
   var hots=[].slice.call(document.querySelectorAll('.hot')).map(function(el){
     var p=el.getAttribute('data-p').split(',').map(Number),nn=el.getAttribute('data-n').split(',').map(Number);
     el.addEventListener('click',function(){
+      if(el.hasAttribute('data-open')){var L=lids[el.getAttribute('data-open')];if(L){L.open=L.open?0:1;syncLids();}return;}
       if(el.hasAttribute('data-stop')){if(window.venenoGo)window.venenoGo(+el.getAttribute('data-stop'));return;}
       var on=!el.classList.contains('open');   /* card pins open a short info card */
       [].forEach.call(document.querySelectorAll('.hot.open'),function(x){x.classList.remove('open');x.setAttribute('aria-expanded','false');});
       if(on){el.classList.add('open');el.setAttribute('aria-expanded','true');}
     });
-    return{el:el,p:new V(p[0],p[1],p[2]),n:new V(nn[0],nn[1],nn[2]).normalize(),stop:el.hasAttribute('data-stop')?+el.getAttribute('data-stop'):-9,o:-1,x:0,y:0};
+    return{el:el,p:new V(p[0],p[1],p[2]),n:new V(nn[0],nn[1],nn[2]).normalize(),stop:el.hasAttribute('data-stop')?+el.getAttribute('data-stop'):-9,open:el.getAttribute('data-open'),o:-1,x:0,y:0};
   });
   function placeHots(p){
     var w=canvas.clientWidth,h=canvas.clientHeight,show=ready&&introE>.95;
@@ -658,7 +757,7 @@
         hv.copy(pt.p).project(camera);
         hn.copy(camera.position).sub(pt.p).normalize();
         var facing=hn.dot(pt.n);   /* above 0 when the pin faces the camera, so pins on the far side stay hidden */
-        if(hv.z<1&&Math.abs(hv.x)<.94&&Math.abs(hv.y)<.9&&facing>.12&&Math.abs(p-pt.stop/3)>.07)o=Math.min(1,(facing-.12)*4);
+        if(pt.open&&!lids[pt.open]){}else if(hv.z<1&&Math.abs(hv.x)<.94&&Math.abs(hv.y)<.9&&facing>.12&&Math.abs(p-pt.stop/3)>.07)o=Math.min(1,(facing-.12)*4);
         pt.x=(hv.x*.5+.5)*w;pt.y=(-hv.y*.5+.5)*h;
       }
       if(pt.o===0&&o===0)return;
@@ -737,6 +836,14 @@
     if(hemi)hemi.intensity=.55*(1-.85*nightCur);if(keyL)keyL.intensity=.25*(1-.85*nightCur);
     envMats.forEach(function(m){m.envMapIntensity=.6*(1-.6*nightCur);});
     wheelMats.forEach(function(m){m.color.lerp(wheelTarget,reduce?1:.1);});
+    Object.keys(lids).forEach(function(id){   /* swing the doors, hood and engine cover */
+      var L=lids[id];L.cur+=(L.open-L.cur)*(reduce?1:.06);
+      if(Math.abs(L.cur-L.shown)>.0004){
+        var e3=ease(Math.min(1,Math.max(0,L.cur)));
+        qa.setFromAxisAngle(AXX,LIDS[id].ax*e3);qb.setFromAxisAngle(AXZ,LIDS[id].tz*e3);
+        L.pivot.quaternion.copy(qb).multiply(qa);L.shown=L.cur;
+      }
+    });
     xrayCur+=(xray-xrayCur)*(reduce?1:.08);exCur+=(exploded-exCur)*(reduce?1:.07);
     viewE+=(((mode!=='ext'||exploded)?1:0)-viewE)*(reduce?1:.07);
     if(Math.abs(xrayCur-xrayShown)>.002){   /* x-ray: the shell fades so the inside shows */

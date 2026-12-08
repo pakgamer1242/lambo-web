@@ -185,6 +185,49 @@
 
   var V=THREE.Vector3;
   var night=0,nightCur=0,hemi=null,keyL=null,wheelMats=[],envMats=[],wheelTarget=new THREE.Color(1,1,1);
+
+  /* ---- inspect: what each part of the model is. Keys are the model's material names; edit the text freely. ---- */
+  var PARTS={
+    'engine':['V12 engine','A 6.5-litre, 60-degree naturally aspirated V12 (L539): 750 PS at 8,400 rpm and 690 N\u00b7m at 5,500 rpm.'],
+    'material_12':['Bucket seats','Lamborghini-patented Forged Composite seats, shaped for low weight.'],
+    'material_11':['Cockpit tub','The carbon-fibre cockpit, wrapped in CarbonSkin, a flexible carbon fabric.'],
+    'material_10':['Dashboard and scuttle','A spare, functional interior with carbon throughout.'],
+    'material':['Front structure','Carbon-fibre monocoque with an aluminium front subframe, carried over from the Aventador.'],
+    'wheel':['Wheels and tyres','Centre-lock wheels, 20 inches at the front and 21 at the rear, with Pirelli P Zero tyres.'],
+    'material_5':['Brake discs','Carbon-ceramic brakes, cooled by carbon-fibre turbine rings on the wheels.'],
+    'material_14':['Suspension','Racing pushrod suspension with horizontally mounted spring and damper units.'],
+    'material_19':['Suspension','Racing pushrod suspension with horizontally mounted spring and damper units.'],
+    'material_3':['Body panels','Carbon-fibre bodywork shaped by airflow, with separated fenders as on an endurance racer.'],
+    'material_9':['Body panels','Carbon-fibre bodywork shaped by airflow, with separated fenders as on an endurance racer.'],
+    'material_15':['Body panels','Carbon-fibre bodywork shaped by airflow, with separated fenders as on an endurance racer.'],
+    'material_17':['Body panels','Carbon-fibre bodywork shaped by airflow, with separated fenders as on an endurance racer.'],
+    'material_20':['Painted bodywork','The painted carbon shell. Change its colour with the paint picker.'],
+    'lamp':['Lights','Y-shaped light signatures at the front and the rear.'],
+    'Vt_Liu':['Lights','Y-shaped light signatures at the front and the rear.'],
+    'Vt_Liu.001':['Lights','Y-shaped light signatures at the front and the rear.'],
+    'Vt_Liu.002':['Windscreen trim','The trim along the base of the windscreen.'],
+    'glass':['Glass','Windscreen and light covers.'],
+    'logo':['Badges','The bull badges on the nose and tail.'],
+    'material_18':['Number plate','A racing prototype with a registration plate.']
+  };
+  var GHOST={'material_3':1,'material_9':1,'material_15':1,'material_17':1,'material_20':1,'material':1,'lamp':1,'Vt_Liu':1,'Vt_Liu.001':1,'Vt_Liu.002':1,'glass':1,'logo':1,'material_18':1};   /* parts that fade in x-ray */
+  var EXD={'material_20':[0,1.7,0],'material_3':[0,1.3,0],'material_9':[0,1,0],'material_15':[0,.75,0],'material_17':[0,.5,0],'material':[0,.3,.3],'lamp':[0,.9,0],'Vt_Liu':[0,.9,0],'Vt_Liu.001':[0,.9,-.5],'Vt_Liu.002':[0,.9,0],'glass':[0,1.2,0],'logo':[0,1,0],'material_18':[0,.2,-.7],'engine':[0,.25,-1.1],'material_10':[0,.15,0],'material_11':[0,.05,0],'material_12':[0,.4,0]};   /* exploded view: how far each part lifts or slides */
+  var VIEWS={int:{p:[.9,1.6,-1],t:[0,.35,.3],f:38},eng:{p:[-1.9,1.9,-4.3],t:[0,.6,-1.3],f:32},ex:{p:[6.2,3,6.4],t:[0,.9,.1],f:32}};
+  var partMats={},ghostMats=[],exItems=[],selMats=[],engHot=[],engHotOn=false,mode='ext',xray=0,xrayCur=0,xrayShown=-1,exploded=0,exCur=0,exShown=0,viewE=0,hlColor=new THREE.Color('#b4c3ee');
+  function viewDef(){return mode==='int'?VIEWS.int:mode==='eng'?VIEWS.eng:VIEWS.ex;}
+  function collectParts(car){
+    car.traverse(function(o){
+      if(!o.isMesh)return;
+      var nm=o.userData.part,ms=Array.isArray(o.material)?o.material:[o.material];
+      ms.forEach(function(m){
+        if(!m.userData.k){m.userData.k=1;m.userData.o0=m.opacity;m.userData.t0=m.transparent;m.userData.d0=m.depthWrite;if(m.emissive){m.userData.e0=m.emissive.clone();m.userData.ei0=m.emissiveIntensity;}}
+        (partMats[nm]=partMats[nm]||[]);if(partMats[nm].indexOf(m)<0)partMats[nm].push(m);
+        if(GHOST[nm]&&ghostMats.indexOf(m)<0)ghostMats.push(m);
+      });
+      var d=EXD[nm];if(d)exItems.push({o:o,w0:o.getWorldPosition(new V()),d:new V(d[0],d[1],d[2])});
+    });
+    engHot=(partMats.engine||[]).filter(function(m){return m.emissive;});
+  }
   var renderer;
   try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true});}
   catch(err){noGL('This browser cannot show the 3D model');return;}
@@ -345,6 +388,7 @@
     var car=gltf.scene,painted=0;
     try{car.traverse(function(o){
       if(!o.isMesh)return;
+      o.userData.part=(Array.isArray(o.material)?o.material[0]:o.material).name;
       var arr=(Array.isArray(o.material)?o.material:[o.material]).map(function(m){
         if(/glass/i.test(m.name||'')||(m.transparent&&m.opacity<.9))return glassMat;
         if(m.name==='material_20'){painted++;return bodyMat;}
@@ -360,6 +404,7 @@
     scene.add(car);
     var mirror=null;
     car.updateMatrixWorld(true);
+    collectParts(car);
     if(FLOOR&&REALISTIC&&canvas.clientWidth>=720&&(navigator.hardwareConcurrency||4)>=4){try{mirror=addReflection(car);}catch(err){console.warn('floor reflection skipped',err);}}
     carObj=car;mirrorObj=mirror;carBase=car.position.clone();
     introT0=performance.now();ready=true;
@@ -552,6 +597,47 @@
   }
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.hot,.rail button,.studio button,.paint button');if(t)blip(t.classList.contains('hot')?760:540);});
 
+  /* ---- inspect controls: views, x-ray, exploded view, click any part for details ---- */
+  var vbtn=[].slice.call(document.querySelectorAll('#views [data-v]')),elX=document.getElementById('xray'),elEx=document.getElementById('explode'),
+      elPart=document.getElementById('part'),elPN=document.getElementById('partName'),elPT=document.getElementById('partText'),elPX=document.getElementById('partX');
+  function syncInspect(){
+    vbtn.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-v')===mode?'true':'false');});
+    elX.setAttribute('aria-pressed',xray?'true':'false');elEx.setAttribute('aria-pressed',exploded?'true':'false');
+    root.classList.toggle('inspecting',mode!=='ext'||!!exploded||!!xray||!elPart.hidden);
+  }
+  vbtn.forEach(function(b){b.addEventListener('click',function(){
+    mode=b.getAttribute('data-v');exploded=0;xray=mode==='ext'?0:1;
+    if(mode==='eng'&&window.venenoGo)window.venenoGo(3);   /* the engine controls live at the end of the scroll */
+    syncInspect();
+  });});
+  elX.addEventListener('click',function(){xray=xray?0:1;syncInspect();});
+  elEx.addEventListener('click',function(){exploded=exploded?0:1;if(exploded){mode='ext';xray=0;}syncInspect();});
+  function setSel(name){
+    selMats.forEach(function(m){if(m.userData.e0){m.emissive.copy(m.userData.e0);m.emissiveIntensity=m.userData.ei0;}});
+    selMats=(name&&partMats[name]||[]).filter(function(m){return m.emissive&&lampMats.indexOf(m)<0;});
+    if(selMats.length)hlColor.set((getComputedStyle(root).getPropertyValue('--accent')||'#b4c3ee').trim());
+    selMats.forEach(function(m){m.emissive.copy(hlColor);});
+  }
+  function showPart(name){
+    var d=name&&PARTS[name];
+    if(!d){elPart.hidden=true;setSel(null);syncInspect();return;}
+    elPN.textContent=d[0];elPT.textContent=d[1];elPart.hidden=false;setSel(name);syncInspect();
+  }
+  elPX.addEventListener('click',function(){showPart(null);});
+  var ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),pd=null;
+  canvas.addEventListener('pointerdown',function(e){pd={x:e.clientX,y:e.clientY,t:performance.now()};});
+  canvas.addEventListener('pointerup',function(e){
+    if(!pd||!carObj)return;
+    var dx=e.clientX-pd.x,dy=e.clientY-pd.y,dt=performance.now()-pd.t;pd=null;
+    if(dx*dx+dy*dy>36||dt>500)return;   /* a drag is not a click */
+    var r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(ndc,camera);
+    var hits=ray.intersectObject(carObj,true),hit=null;
+    for(var i=0;i<hits.length;i++){var pn=hits[i].object.userData.part;if(xrayCur>.5&&GHOST[pn])continue;hit=pn;break;}   /* in x-ray, click through the shell */
+    showPart(hit);
+  });
+  window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!elPart.hidden)showPart(null);});
+
   /* ---- pins on the car: each one flies to that part's camera stop ---- */
   var hv=new V(),hn=new V();
   var hots=[].slice.call(document.querySelectorAll('.hot')).map(function(el){
@@ -585,12 +671,12 @@
   }
 
   /* ---- drag (or arrow keys) to look around the car once the scroll reaches the end ---- */
-  canvas.addEventListener('pointerdown',function(e){if(cur<.9)return;dragging=true;lastX=e.clientX;try{canvas.setPointerCapture(e.pointerId);}catch(x){}});
+  canvas.addEventListener('pointerdown',function(e){if(cur<.9&&viewE<.5)return;dragging=true;lastX=e.clientX;try{canvas.setPointerCapture(e.pointerId);}catch(x){}});
   canvas.addEventListener('pointermove',function(e){if(!dragging)return;orbit=Math.max(-1.6,Math.min(1.6,orbit+(e.clientX-lastX)*.006));lastX=e.clientX;});
   ['pointerup','pointercancel'].forEach(function(n){canvas.addEventListener(n,function(){dragging=false;});});
   window.addEventListener('keydown',function(e){
     if(e.key==='Escape')[].forEach.call(document.querySelectorAll('.hot.open'),function(x){x.classList.remove('open');x.setAttribute('aria-expanded','false');});
-    if(cur<.9)return;
+    if(cur<.9&&viewE<.5)return;
     if(e.key==='ArrowLeft')orbit=Math.max(-1.6,orbit-.15);else if(e.key==='ArrowRight')orbit=Math.min(1.6,orbit+.15);
   });
 
@@ -608,6 +694,12 @@
     var w=Math.max(0,1-p*8);   /* gentle idle sway while the car is still in the opening view */
     if(!reduce){tp.x+=Math.sin(now*.00042)*.05*w;tp.y+=Math.sin(now*.0006)*.02*w;}
     tp.sub(tt).multiplyScalar(1+(1-introE)*.45).add(tt);   /* arrival: start far back and glide in */
+    var fv=A.f+(B.f-A.f)*e;
+    if(viewE>.002){   /* interior / engine / exploded views take over the camera */
+      var VW=viewDef(),e2=ease(Math.min(1,viewE));
+      a.set(VW.p[0],VW.p[1],VW.p[2]);b.set(VW.t[0],VW.t[1],VW.t[2]);a.sub(b).multiplyScalar(k).add(b);
+      tp.lerp(a,e2);tt.lerp(b,e2);fv+=(VW.f-fv)*e2;
+    }
     var yaw=orbitCur-(1-introE)*.55;   /* ...while swinging round from the side */
     if(yaw){   /* swing around the car, keeping it centred */
       var c=Math.cos(yaw),sn=Math.sin(yaw),x=tp.x,z=tp.z;
@@ -615,7 +707,7 @@
       if(orbitCur){var o=Math.min(1,Math.abs(orbitCur)*1.2);tt.x*=1-o;tt.z*=1-o;}
     }
     camera.position.copy(tp);camera.lookAt(tt);
-    camera.fov=A.f+(B.f-A.f)*e;camera.updateProjectionMatrix();
+    camera.fov=fv;camera.updateProjectionMatrix();
   }
   function resize(){
     var w=canvas.clientWidth,h=canvas.clientHeight,narrow=w<720,asp=w/h;
@@ -633,7 +725,7 @@
     var now=performance.now();
     var rn=engineStep(now);
     cur+=(target-cur)*(reduce?1:.08);
-    if(cur<.9)orbit=0;
+    if(cur<.9&&viewE<.5)orbit=0;
     if(cur<.85&&eng.state!=='off')stopEngine();   /* scrolled away: switch the engine off */
     if(introT0&&introE<1){var q=Math.min(1,(now-introT0)/2600);introE=1-Math.pow(1-q,3);}
     if(!reduce)canvas.style.opacity=introE<1?introE:'';
@@ -645,6 +737,24 @@
     if(hemi)hemi.intensity=.55*(1-.85*nightCur);if(keyL)keyL.intensity=.25*(1-.85*nightCur);
     envMats.forEach(function(m){m.envMapIntensity=.6*(1-.6*nightCur);});
     wheelMats.forEach(function(m){m.color.lerp(wheelTarget,reduce?1:.1);});
+    xrayCur+=(xray-xrayCur)*(reduce?1:.08);exCur+=(exploded-exCur)*(reduce?1:.07);
+    viewE+=(((mode!=='ext'||exploded)?1:0)-viewE)*(reduce?1:.07);
+    if(Math.abs(xrayCur-xrayShown)>.002){   /* x-ray: the shell fades so the inside shows */
+      var xon=xrayCur>.01;
+      ghostMats.forEach(function(m){var want=xon||m.userData.t0;if(m.transparent!==want){m.transparent=want;m.needsUpdate=true;}m.depthWrite=xon?false:m.userData.d0;m.opacity=m.userData.o0*(1-.9*xrayCur);});
+      xrayShown=xrayCur;
+    }
+    if(exItems.length&&(exCur>.0005||exShown>0)){   /* exploded view: lift each layer away */
+      var ex=exCur<.0005?0:exCur,tw=new V();
+      exItems.forEach(function(it){it.o.position.copy(it.o.parent.worldToLocal(tw.copy(it.w0).addScaledVector(it.d,ex)));});
+      exShown=ex;
+    }
+    if(mirrorObj)mirrorObj.visible=xrayCur<.03&&exCur<.03;
+    if(engHot.length){   /* the V12 glows as the revs climb while you inspect it */
+      var hot=(mode==='eng'&&eng.rpm>0)?Math.min(1,eng.rpm/REDLINE)*.7:0;
+      if(hot>.001||engHotOn){engHot.forEach(function(m){if(selMats.indexOf(m)>=0)return;if(hot>.001){m.emissive.setRGB(1,.35,.08);m.emissiveIntensity=hot;}else{m.emissive.copy(m.userData.e0);m.emissiveIntensity=m.userData.ei0;}});engHotOn=hot>.001;}
+    }
+    if(selMats.length){var pu=reduce?.4:.32+.18*Math.sin(now*.006);selMats.forEach(function(m){m.emissiveIntensity=pu;});}
     orbitCur+=(orbit-orbitCur)*(reduce?1:.1);
     ui(cur);
     if(window.scrollY>track.offsetTop+track.offsetHeight)return;   /* hero is off screen: don't draw */

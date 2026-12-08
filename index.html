@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preload" href="lamborghini_venevo.lite.glb?v=1" as="fetch" crossorigin>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <noscript><style>.fallback{display:block}#gl,#load{display:none}</style></noscript>
 </head>
 <body>
@@ -53,6 +53,14 @@
    <button class="tg" id="night" type="button" aria-pressed="false">Night</button>
    <button class="tg" id="share" type="button"><span id="shareTxt">Copy build link</span></button>
   </div>
+  <div class="views" id="views" role="group" aria-label="Inspect the car">
+   <button type="button" data-v="ext" aria-pressed="true">Exterior</button>
+   <button type="button" data-v="int" aria-pressed="false">Interior</button>
+   <button type="button" data-v="eng" aria-pressed="false">Engine</button>
+   <button type="button" id="xray" aria-pressed="false">X-ray</button>
+   <button type="button" id="explode" aria-pressed="false">Exploded</button>
+  </div>
+  <div class="part" id="part" role="status" hidden><button class="x" id="partX" type="button" aria-label="Close part details">&times;</button><h3 id="partName"></h3><p id="partText"></p></div>
   <div class="copy" id="copy"><p class="tag">Lamborghini Veneno Roadster</p>
    <h1 aria-label="A racing prototype with a registration plate."><span><i>A racing</i></span><span><i>prototype with</i></span><span><i>a number plate.</i></span></h1>
    <p class="lede">The open-top Veneno carries a 750 PS V12 in a carbon-fibre shell shaped by airflow alone. Only nine were ever built.</p></div>
@@ -121,6 +129,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="script.js?v=21"></script>
+<script src="script.js?v=22"></script>
 </body>
 </html>

@@ -380,7 +380,9 @@ nav .brand{display:flex;align-items:center;gap:14px}
 .part .x{position:absolute;top:10px;right:12px;width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
 .part .x:hover{background:rgba(255,255,255,.12)}
 .inspecting .copy,.inspecting .chap{opacity:0!important;pointer-events:none!important}
-.inspecting .hots{visibility:hidden}
+.inspecting .hot:not(.eng){visibility:hidden}
+.hot.eng{visibility:hidden}
+.engview .hot.eng{visibility:visible}
 @media (max-width:820px){
  .views{top:auto;bottom:206px;left:var(--pad);right:var(--pad);justify-content:center;border-radius:22px}
  .views button{padding:0 11px;font-size:12px;letter-spacing:.1em}

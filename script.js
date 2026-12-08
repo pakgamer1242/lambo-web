@@ -184,7 +184,7 @@
   if(typeof THREE==='undefined'||!THREE.GLTFLoader){noGL('3D needs an internet connection');return;}
 
   var V=THREE.Vector3;
-  var night=0,nightCur=0,hemi=null,keyL=null,wheelMats=[],envMats=[],wheelTarget=new THREE.Color(1,1,1);
+  var night=0,nightCur=0,hemi=null,keyL=null,engLight=null,autoCover=false,wheelMats=[],envMats=[],wheelTarget=new THREE.Color(1,1,1);
 
   /* ---- inspect: what each part of the model is. Keys are the model's material names; edit the text freely. ---- */
   var PARTS={
@@ -344,6 +344,7 @@
     scene.environment=studioEnv();
     hemi=new THREE.HemisphereLight(0xdfe6ff,0x1a1d26,.55);scene.add(hemi);
     keyL=new THREE.DirectionalLight(0xffffff,.25);keyL.position.set(3,6,5);scene.add(keyL);
+    engLight=new THREE.SpotLight(0xfff1dd,0,9,.55,.6,1);engLight.position.set(0,3.2,-1.3);engLight.target.position.set(0,.5,-1.3);scene.add(engLight);scene.add(engLight.target);   /* lights the engine bay in the Engine view */
   }else{
     scene.add(new THREE.HemisphereLight(0xffffff,new THREE.Color(1-SHADE,1-SHADE,1-SHADE),1));
   }
@@ -687,12 +688,14 @@
   function syncInspect(){
     vbtn.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-v')===mode?'true':'false');});
     elX.setAttribute('aria-pressed',xray?'true':'false');elEx.setAttribute('aria-pressed',exploded?'true':'false');
-    root.classList.toggle('inspecting',mode!=='ext'||!!exploded||!!xray||!elPart.hidden);
+    root.classList.toggle('inspecting',mode!=='ext'||!!exploded||!!xray||!elPart.hidden);root.classList.toggle('engview',mode==='eng');
   }
   vbtn.forEach(function(b){b.addEventListener('click',function(){
     mode=b.getAttribute('data-v');exploded=0;xray=mode==='ext'?0:1;
+    if(mode==='eng'&&lids.cover){xray=0;if(!lids.cover.open){lids.cover.open=1;autoCover=true;}}   /* the Engine view lifts the cover */
+    else if(autoCover&&lids.cover){lids.cover.open=0;autoCover=false;}
     if(mode==='eng'&&window.venenoGo)window.venenoGo(3);   /* the engine controls live at the end of the scroll */
-    syncInspect();
+    syncInspect();syncLids();
   });});
   elX.addEventListener('click',function(){xray=xray?0:1;syncInspect();});
   elEx.addEventListener('click',function(){exploded=exploded?0:1;if(exploded){mode='ext';xray=0;}syncInspect();});
@@ -743,17 +746,18 @@
     el.addEventListener('click',function(){
       if(el.hasAttribute('data-open')){var L=lids[el.getAttribute('data-open')];if(L){L.open=L.open?0:1;syncLids();}return;}
       if(el.hasAttribute('data-stop')){if(window.venenoGo)window.venenoGo(+el.getAttribute('data-stop'));return;}
+      var rv=el.getAttribute('data-reveal');if(rv&&lids[rv]&&!lids[rv].open){lids[rv].open=1;syncLids();}
       var on=!el.classList.contains('open');   /* card pins open a short info card */
       [].forEach.call(document.querySelectorAll('.hot.open'),function(x){x.classList.remove('open');x.setAttribute('aria-expanded','false');});
       if(on){el.classList.add('open');el.setAttribute('aria-expanded','true');}
     });
-    return{el:el,p:new V(p[0],p[1],p[2]),n:new V(nn[0],nn[1],nn[2]).normalize(),stop:el.hasAttribute('data-stop')?+el.getAttribute('data-stop'):-9,open:el.getAttribute('data-open'),o:-1,x:0,y:0};
+    return{el:el,p:new V(p[0],p[1],p[2]),n:new V(nn[0],nn[1],nn[2]).normalize(),stop:el.hasAttribute('data-stop')?+el.getAttribute('data-stop'):-9,eng:el.classList.contains('eng'),open:el.getAttribute('data-open'),o:-1,x:0,y:0};
   });
   function placeHots(p){
     var w=canvas.clientWidth,h=canvas.clientHeight,show=ready&&introE>.95;
     hots.forEach(function(pt){
       var o=0;
-      if(show){
+      if(show&&(!pt.eng||mode==='eng')){
         hv.copy(pt.p).project(camera);
         hn.copy(camera.position).sub(pt.p).normalize();
         var facing=hn.dot(pt.n);   /* above 0 when the pin faces the camera, so pins on the far side stay hidden */
@@ -856,9 +860,10 @@
       exItems.forEach(function(it){it.o.position.copy(it.o.parent.worldToLocal(tw.copy(it.w0).addScaledVector(it.d,ex)));});
       exShown=ex;
     }
+    if(engLight)engLight.intensity+=((mode==='eng'?2.5:0)-engLight.intensity)*(reduce?1:.08);
     if(mirrorObj)mirrorObj.visible=xrayCur<.03&&exCur<.03;
     if(engHot.length){   /* the V12 glows as the revs climb while you inspect it */
-      var hot=(mode==='eng'&&eng.rpm>0)?Math.min(1,eng.rpm/REDLINE)*.7:0;
+      var hot=mode==='eng'?.1+(eng.rpm>0?Math.min(1,eng.rpm/REDLINE)*.6:0):0;
       if(hot>.001||engHotOn){engHot.forEach(function(m){if(selMats.indexOf(m)>=0)return;if(hot>.001){m.emissive.setRGB(1,.35,.08);m.emissiveIntensity=hot;}else{m.emissive.copy(m.userData.e0);m.emissiveIntensity=m.userData.ei0;}});engHotOn=hot>.001;}
     }
     if(selMats.length){var pu=reduce?.4:.32+.18*Math.sin(now*.006);selMats.forEach(function(m){m.emissiveIntensity=pu;});}

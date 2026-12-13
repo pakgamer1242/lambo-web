@@ -804,6 +804,7 @@
     mode='ext';Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();film.t0=performance.now()+400;
   }
   if(elPlay)elPlay.addEventListener('click',startFilm);
+  var elPlay2=document.getElementById('playFilm2');if(elPlay2)elPlay2.addEventListener('click',startFilm);
   document.getElementById('filmSkip').addEventListener('click',closeFilm);
   document.getElementById('filmClose').addEventListener('click',closeFilm);
   document.getElementById('filmReplay').addEventListener('click',replayFilm);
@@ -900,7 +901,7 @@
     var rn=engineStep(now);
     cur+=(target-cur)*(reduce?1:.08);
     if(cur<.9&&viewE<.5)orbit=0;
-    if(cur<.85&&eng.state!=='off')stopEngine();   /* scrolled away: switch the engine off */
+    if(cur<.85&&!film.on&&eng.state!=='off')stopEngine();   /* scrolled away: switch the engine off */
     if(introT0&&introE<1){var q=Math.min(1,(now-introT0)/2600);introE=1-Math.pow(1-q,3);}
     if(!reduce)canvas.style.opacity=introE<1?introE:'';
     if(lampMats.length&&introT0){var ms=now-introT0,lf=ms<700?0:ms<1100?(Math.floor(ms/65)%2?1:.12):ms<1300?.25:1;lampMats.forEach(function(m){m.emissiveIntensity=Math.min(1.15+.5*nightCur,(.45*lf+lampBoost*(.5+.35*rn))*(1+.5*nightCur));});}

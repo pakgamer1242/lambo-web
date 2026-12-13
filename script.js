@@ -740,21 +740,32 @@
     ids.forEach(function(id){lids[id].open=any?0:1;});syncLids();
   });
   /* ---- the film: a scripted detail reel (badge, wheels, lamps, doors, V12, tail lights) ---- */
+  /* The edit follows the cut rhythm of the reference reel: 18 shots, most about 2.4 s, with a few quick 1.2 s cuts and a long final hold. */
   var SHOTS=[
-    {d:3.2,cap:['01','The Bull'],p0:[.35,.5,3.4],p1:[.1,.46,2.9],t0:[0,.42,2.15],t1:[0,.42,2.15],f0:26,f1:24},
-    {d:3.2,cap:['02','Centre-lock wheels'],p0:[2.4,.35,2.4],p1:[2,.4,1.6],t0:[.95,.36,1.3],t1:[.95,.36,1.3],f0:24,f1:24},
-    {d:3.6,cap:['03','Veneno Roadster'],p0:[3.8,.9,4.6],p1:[3,.8,3.6],t0:[0,.45,.4],t1:[0,.45,.4],f0:34,f1:32},
-    {d:3,cap:['04','Y-shaped headlamps'],p0:[1.9,.8,3.4],p1:[1.3,.7,2.8],t0:[.7,.5,1.8],t1:[.7,.5,1.8],f0:24,f1:24},
-    {d:3.4,cap:['05','Scissor doors'],p0:[3.2,1.2,1.8],p1:[2.8,1.3,.4],t0:[.6,.9,-.1],t1:[.6,.9,-.1],f0:32,f1:32,go:function(){filmLids(['doorL','doorR'],1);}},
-    {d:4.5,cap:['06','6.5-litre V12'],p0:[-2.2,2.2,-4.6],p1:[-1.2,2,-3.4],t0:[0,.7,-1.3],t1:[0,.7,-1.3],f0:32,f1:28,go:function(){
-      filmLids(['doorL','doorR'],0);filmLids(['cover'],1);mode='eng';
-      filmLater(function(){if(eng.state==='run')eng.rev=true;},1200);filmLater(function(){eng.rev=false;},3600);}},
-    {d:3,cap:['07','Y-shaped tail lights'],p0:[-1.4,.8,-3.6],p1:[-.9,.7,-3],t0:[-.4,.6,-2.1],t1:[-.4,.6,-2.1],f0:26,f1:26,go:function(){filmLids(['cover'],0);mode='ext';}},
-    {d:3.4,cap:['08','Carbon throughout'],p0:[1,1.7,-.9],p1:[.7,1.5,-.3],t0:[0,.35,.3],t1:[0,.35,.3],f0:40,f1:40,go:function(){filmLids(['doorL','doorR'],1);}},
-    {d:4,cap:['09','Only nine were built'],p0:[-5.2,1.2,-6],p1:[-4.2,1.3,-5.2],t0:[0,.5,0],t1:[0,.5,0],f0:34,f1:34,go:function(){filmLids(['doorL','doorR'],0);}}
+    {d:1.87,cap:['01','The Bull'],p0:[.35,.5,3.4],p1:[.1,.46,2.9],t0:[0,.42,2.15],t1:[0,.42,2.15],f0:26,f1:24},
+    {d:2.43,cap:['02','Centre-lock wheels'],p0:[2.4,.35,2.4],p1:[2,.4,1.6],t0:[.95,.36,1.3],t1:[.95,.36,1.3],f0:24,f1:24},
+    {d:2.4,cap:['03','Fenders set apart'],p0:[2.6,.45,3.6],p1:[2,.5,3],t0:[.5,.5,1.7],t1:[.5,.5,1.7],f0:26,f1:26},
+    {d:2.43,cap:['04','Veneno Roadster'],p0:[3.8,.9,4.6],p1:[3,.8,3.6],t0:[0,.45,.4],t1:[0,.45,.4],f0:34,f1:32},
+    {d:3.6,cap:['05','Scissor doors'],p0:[2.8,.8,2.4],p1:[2.8,.9,-1.2],t0:[.9,.6,1],t1:[.9,.7,-1],f0:30,f1:30,go:function(){filmLids(['doorL','doorR'],1);}},
+    {d:1.3,cap:['06','Open top'],p0:[1.9,1.2,1.4],p1:[1.5,1.2,1],t0:[.7,.95,.5],t1:[.7,.95,.5],f0:22,f1:22},
+    {d:2.34,cap:['07','Y-shaped headlamps'],p0:[1.9,.8,3.4],p1:[1.3,.7,2.8],t0:[.7,.5,1.8],t1:[.7,.5,1.8],f0:24,f1:24,go:function(){filmLids(['doorL','doorR'],0);}},
+    {d:2.46,cap:['08','Shaped by airflow'],p0:[-2.4,1.9,-3.8],p1:[-1.9,1.7,-3.2],t0:[0,.8,-1.4],t1:[0,.8,-1.4],f0:30,f1:30,go:function(){filmLids(['cover'],1);}},
+    {d:2.4,cap:['09','Carbon-fibre shell'],p0:[-.6,1.5,-3],p1:[-.3,1.3,-2.5],t0:[0,.9,-1.6],t1:[0,.9,-1.6],f0:24,f1:24},
+    {d:2.47,cap:['10','6.5-litre V12'],p0:[-1,1.6,-2.4],p1:[-.6,1.4,-2],t0:[0,.7,-1.3],t1:[0,.7,-1.3],f0:26,f1:26,go:function(){
+      mode='eng';filmLater(function(){if(eng.state==='run')eng.rev=true;},300);}},
+    {d:2.4,cap:['11','750 PS at 8,400 rpm'],p0:[-2.2,2.2,-4.6],p1:[-1.2,2,-3.4],t0:[0,.7,-1.3],t1:[0,.7,-1.3],f0:32,f1:28},
+    {d:2.43,cap:['12','Y-shaped tail lights'],p0:[-1.4,.8,-3.6],p1:[-.9,.7,-3],t0:[-.4,.6,-2.1],t1:[-.4,.6,-2.1],f0:26,f1:26,go:function(){eng.rev=false;filmLids(['cover'],0);mode='ext';}},
+    {d:2.4,cap:['13','Rear for downforce'],p0:[1.6,1.2,-3.4],p1:[1.2,1.1,-3],t0:[0,.85,-2],t1:[0,.85,-2],f0:26,f1:26},
+    {d:1.2,cap:['14','Carbon throughout'],p0:[1,1.7,-.9],p1:[.8,1.6,-.6],t0:[.15,.45,-.1],t1:[.15,.45,-.1],f0:40,f1:40,go:function(){filmLids(['doorL','doorR'],1);}},
+    {d:1.24,cap:['15','Spare and functional'],p0:[.6,1.4,.9],p1:[.4,1.3,.7],t0:[0,.6,.4],t1:[0,.6,.4],f0:36,f1:36},
+    {d:2.46,cap:['16','Built like a prototype'],p0:[2.4,.5,.9],p1:[2,.45,.5],t0:[.9,.3,-.1],t1:[.9,.3,-.1],f0:26,f1:26},
+    {d:1.2,cap:['17','355 km/h'],p0:[4.4,.7,.4],p1:[4,.7,.4],t0:[0,.5,.4],t1:[0,.5,.4],f0:30,f1:30,go:function(){filmLids(['doorL','doorR'],0);}},
+    {d:4.57,cap:['18','Only nine were built'],p0:[-5.2,1.2,-6],p1:[-4.2,1.3,-5.2],t0:[0,.5,0],t1:[0,.5,0],f0:34,f1:34}
   ];
   var FILM_LEN=SHOTS.reduce(function(s,x){return s+x.d;},0);
-  var elFilm=document.getElementById('film'),elDip=document.getElementById('filmDip'),elCap=document.getElementById('filmCap'),elPlay=document.getElementById('playFilm'),elStartBtn=document.getElementById('start');
+  var elFilm=document.getElementById('film'),elDip=document.getElementById('filmDip'),elCap=document.getElementById('filmCap'),elPlay=document.getElementById('playFilm'),elStartBtn=document.getElementById('start'),elTrack=document.getElementById('filmAudio');
+  function trackStart(){if(!elTrack||!soundOn)return;try{elTrack.currentTime=0;elTrack.volume=.85;var pr=elTrack.play();if(pr&&pr.catch)pr.catch(function(){});}catch(e){}}
+  function trackStop(){if(elTrack){try{elTrack.pause();}catch(e){}}}
   function filmLids(ids,v){ids.forEach(function(id){if(lids[id])lids[id].open=v;});syncLids();}
   function filmLater(fn,ms){film.tm.push(setTimeout(fn,ms));}
   function filmCam(now){
@@ -773,7 +784,7 @@
     camera.position.copy(tp);camera.lookAt(tt);camera.fov=s.f0+(s.f1-s.f0)*e;camera.updateProjectionMatrix();
     var edge=Math.min(t-acc,acc+s.d-t);
     elDip.style.opacity=(i===SHOTS.length-1&&u>=1)?0:(film.t0>now?1:(edge<.2?(1-edge/.2):0)).toFixed(2);   /* quick dip to black between shots */
-    if(t>=FILM_LEN&&!film.ended){film.ended=true;elFilm.classList.add('ended');var rp=document.getElementById('filmReplay');if(rp)rp.focus();}
+    if(t>=FILM_LEN-2&&!film.ended){film.ended=true;elFilm.classList.add('ended');var rp=document.getElementById('filmReplay');if(rp)rp.focus();}
   }
   function startFilm(){
     if(film.on||!ready)return;
@@ -785,13 +796,13 @@
     requestAnimationFrame(function(){elFilm.classList.add('on');});
     window.dispatchEvent(new Event('resize'));
     if(eng.state==='off'&&elStartBtn&&!elStartBtn.disabled)elStartBtn.click();   /* the V12 needs to be running for shot 6 */
-    film.t0=performance.now()+400;
+    film.t0=performance.now()+400;trackStart();
     document.body.style.overflow='hidden';
     document.getElementById('filmSkip').focus();
   }
   function closeFilm(){
     if(!film.on)return;
-    film.on=false;film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;
+    film.on=false;film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;trackStop();
     root.classList.remove('filming');elFilm.classList.remove('on','ended');elFilm.hidden=true;
     var p=film.prev||{};mode=p.mode||'ext';xray=p.xray||0;exploded=p.ex||0;setNight(!!p.night);
     Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();syncInspect();
@@ -800,7 +811,7 @@
     if(elPlay)elPlay.focus();
   }
   function replayFilm(){
-    film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;film.i=-1;film.ended=false;elFilm.classList.remove('ended');
+    film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;film.i=-1;film.ended=false;elFilm.classList.remove('ended');trackStart();
     mode='ext';Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();film.t0=performance.now()+400;
   }
   if(elPlay)elPlay.addEventListener('click',startFilm);

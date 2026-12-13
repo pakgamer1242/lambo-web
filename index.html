@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;500;600&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preload" href="lamborghini_venevo.lite.glb?v=1" as="fetch" crossorigin>
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <noscript><style>.fallback{display:block}#gl,#load{display:none}</style></noscript>
 </head>
 <body>
@@ -29,6 +29,7 @@
  <button type="button" data-go="engineering"><span>Engineering</span></button>
  <button type="button" data-go="specs"><span>Performance</span></button>
  <button type="button" data-go="rarity"><span>Rarity</span></button>
+ <button type="button" data-go="filmcta"><span>Film</span></button>
 </div>
 <section class="track" id="top">
  <div class="stage">
@@ -131,12 +132,23 @@
  <div><p>Nine Roadsters were built at €3.3 million each before tax, and all were spoken for. The coupé that came first was limited to three customer cars at €3 million, with a fourth kept by Lamborghini.</p>
   <div class="units"><div><b>9</b><span>Roadsters</span></div><div><b>4</b><span>Coupés, three sold to customers</span></div></div></div>
 </section>
+<section class="pg filmcta" id="filmcta">
+ <p class="kick">The film</p><h2>See it<br>up close.</h2>
+ <p>A thirty-second detail reel, shot inside this page: the badge, the wheels, the headlamps, the doors, the V12 and the tail lights, in a dark studio.</p>
+ <button class="cta" id="playFilm" type="button">Play the film</button>
+</section>
 <div class="tri"></div>
 <footer><span>Unofficial fan concept. Not affiliated with or endorsed by Automobili Lamborghini S.p.A. Specifications as published by Lamborghini at launch.</span>
 <span>3D model “Lamborghini venevo” by <a href="https://sketchfab.com/3d-models/lamborghini-venevo-5884f95259ff411c95510cdde5ede33e">Jonrss</a>, <a href="http://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></footer>
 
+<div class="film" id="film" role="dialog" aria-label="Veneno film" hidden>
+ <div class="bar t"></div><div class="bar b"></div><div class="dip" id="filmDip"></div>
+ <div class="cap" id="filmCap"><b></b><span></span></div>
+ <button class="skipf" id="filmSkip" type="button">Skip</button>
+ <div class="endc"><h2>Veneno</h2><p>Only nine were ever built.</p><div><button type="button" id="filmReplay">Replay</button><button type="button" id="filmClose">Back to the site</button></div></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="script.js?v=24"></script>
+<script src="script.js?v=25"></script>
 </body>
 </html>

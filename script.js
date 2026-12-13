@@ -184,7 +184,7 @@
   if(typeof THREE==='undefined'||!THREE.GLTFLoader){noGL('3D needs an internet connection');return;}
 
   var V=THREE.Vector3;
-  var night=0,nightCur=0,hemi=null,keyL=null,engLight=null,autoCover=false,wheelMats=[],envMats=[],wheelTarget=new THREE.Color(1,1,1);
+  var night=0,nightCur=0,hemi=null,keyL=null,engLight=null,autoCover=false,film={on:false,t0:0,i:-1,ended:false,prev:null,tm:[]},wheelMats=[],envMats=[],wheelTarget=new THREE.Color(1,1,1);
 
   /* ---- inspect: what each part of the model is. Keys are the model's material names; edit the text freely. ---- */
   var PARTS={
@@ -739,6 +739,76 @@
     var ids=Object.keys(lids),any=ids.some(function(id){return lids[id].open;});
     ids.forEach(function(id){lids[id].open=any?0:1;});syncLids();
   });
+  /* ---- the film: a scripted detail reel (badge, wheels, lamps, doors, V12, tail lights) ---- */
+  var SHOTS=[
+    {d:3.2,cap:['01','The Bull'],p0:[.35,.5,3.4],p1:[.1,.46,2.9],t0:[0,.42,2.15],t1:[0,.42,2.15],f0:26,f1:24},
+    {d:3.2,cap:['02','Centre-lock wheels'],p0:[2.4,.35,2.4],p1:[2,.4,1.6],t0:[.95,.36,1.3],t1:[.95,.36,1.3],f0:24,f1:24},
+    {d:3.6,cap:['03','Veneno Roadster'],p0:[3.8,.9,4.6],p1:[3,.8,3.6],t0:[0,.45,.4],t1:[0,.45,.4],f0:34,f1:32},
+    {d:3,cap:['04','Y-shaped headlamps'],p0:[1.9,.8,3.4],p1:[1.3,.7,2.8],t0:[.7,.5,1.8],t1:[.7,.5,1.8],f0:24,f1:24},
+    {d:3.4,cap:['05','Scissor doors'],p0:[3.2,1.2,1.8],p1:[2.8,1.3,.4],t0:[.6,.9,-.1],t1:[.6,.9,-.1],f0:32,f1:32,go:function(){filmLids(['doorL','doorR'],1);}},
+    {d:4.5,cap:['06','6.5-litre V12'],p0:[-2.2,2.2,-4.6],p1:[-1.2,2,-3.4],t0:[0,.7,-1.3],t1:[0,.7,-1.3],f0:32,f1:28,go:function(){
+      filmLids(['doorL','doorR'],0);filmLids(['cover'],1);mode='eng';
+      filmLater(function(){if(eng.state==='run')eng.rev=true;},1200);filmLater(function(){eng.rev=false;},3600);}},
+    {d:3,cap:['07','Y-shaped tail lights'],p0:[-1.4,.8,-3.6],p1:[-.9,.7,-3],t0:[-.4,.6,-2.1],t1:[-.4,.6,-2.1],f0:26,f1:26,go:function(){filmLids(['cover'],0);mode='ext';}},
+    {d:3.4,cap:['08','Carbon throughout'],p0:[1,1.7,-.9],p1:[.7,1.5,-.3],t0:[0,.35,.3],t1:[0,.35,.3],f0:40,f1:40,go:function(){filmLids(['doorL','doorR'],1);}},
+    {d:4,cap:['09','Only nine were built'],p0:[-5.2,1.2,-6],p1:[-4.2,1.3,-5.2],t0:[0,.5,0],t1:[0,.5,0],f0:34,f1:34,go:function(){filmLids(['doorL','doorR'],0);}}
+  ];
+  var FILM_LEN=SHOTS.reduce(function(s,x){return s+x.d;},0);
+  var elFilm=document.getElementById('film'),elDip=document.getElementById('filmDip'),elCap=document.getElementById('filmCap'),elPlay=document.getElementById('playFilm'),elStartBtn=document.getElementById('start');
+  function filmLids(ids,v){ids.forEach(function(id){if(lids[id])lids[id].open=v;});syncLids();}
+  function filmLater(fn,ms){film.tm.push(setTimeout(fn,ms));}
+  function filmCam(now){
+    var t=Math.max(0,(now-film.t0)/1000),acc=0,i=0;
+    while(i<SHOTS.length-1&&t>=acc+SHOTS[i].d){acc+=SHOTS[i].d;i++;}
+    var s=SHOTS[i],u=Math.min(1,(t-acc)/s.d),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+    if(i!==film.i){
+      film.i=i;elCap.querySelector('b').textContent=s.cap[0];elCap.querySelector('span').textContent=s.cap[1];
+      elCap.classList.remove('in');void elCap.offsetWidth;elCap.classList.add('in');
+      if(s.go)s.go();
+    }
+    e=e*.7+u*.3;
+    a.set(s.p0[0],s.p0[1],s.p0[2]);b.set(s.p1[0],s.p1[1],s.p1[2]);tp.lerpVectors(a,b,e);
+    a.set(s.t0[0],s.t0[1],s.t0[2]);b.set(s.t1[0],s.t1[1],s.t1[2]);tt.lerpVectors(a,b,e);
+    if(!reduce){tp.x+=Math.sin(now*.0007)*.015;tp.y+=Math.sin(now*.0009)*.01;}   /* a touch of handheld drift */
+    camera.position.copy(tp);camera.lookAt(tt);camera.fov=s.f0+(s.f1-s.f0)*e;camera.updateProjectionMatrix();
+    var edge=Math.min(t-acc,acc+s.d-t);
+    elDip.style.opacity=(i===SHOTS.length-1&&u>=1)?0:(film.t0>now?1:(edge<.2?(1-edge/.2):0)).toFixed(2);   /* quick dip to black between shots */
+    if(t>=FILM_LEN&&!film.ended){film.ended=true;elFilm.classList.add('ended');var rp=document.getElementById('filmReplay');if(rp)rp.focus();}
+  }
+  function startFilm(){
+    if(film.on||!ready)return;
+    film.on=true;film.ended=false;film.i=-1;
+    film.prev={night:night,mode:mode,xray:xray,ex:exploded,engine:eng.state!=='off'};
+    mode='ext';xray=0;exploded=0;showPart(null);syncInspect();setNight(true);
+    Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();
+    root.classList.add('filming');elFilm.hidden=false;elFilm.classList.remove('ended');
+    requestAnimationFrame(function(){elFilm.classList.add('on');});
+    window.dispatchEvent(new Event('resize'));
+    if(eng.state==='off'&&elStartBtn&&!elStartBtn.disabled)elStartBtn.click();   /* the V12 needs to be running for shot 6 */
+    film.t0=performance.now()+400;
+    document.body.style.overflow='hidden';
+    document.getElementById('filmSkip').focus();
+  }
+  function closeFilm(){
+    if(!film.on)return;
+    film.on=false;film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;
+    root.classList.remove('filming');elFilm.classList.remove('on','ended');elFilm.hidden=true;
+    var p=film.prev||{};mode=p.mode||'ext';xray=p.xray||0;exploded=p.ex||0;setNight(!!p.night);
+    Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();syncInspect();
+    if(!p.engine&&eng.state==='run'&&elStartBtn)elStartBtn.click();
+    document.body.style.overflow='';window.dispatchEvent(new Event('resize'));
+    if(elPlay)elPlay.focus();
+  }
+  function replayFilm(){
+    film.tm.forEach(clearTimeout);film.tm=[];eng.rev=false;film.i=-1;film.ended=false;elFilm.classList.remove('ended');
+    mode='ext';Object.keys(lids).forEach(function(id){lids[id].open=0;});syncLids();film.t0=performance.now()+400;
+  }
+  if(elPlay)elPlay.addEventListener('click',startFilm);
+  document.getElementById('filmSkip').addEventListener('click',closeFilm);
+  document.getElementById('filmClose').addEventListener('click',closeFilm);
+  document.getElementById('filmReplay').addEventListener('click',replayFilm);
+  window.addEventListener('keydown',function(e){if(e.key==='Escape'&&film.on)closeFilm();});
+
   /* ---- pins on the car: each one flies to that part's camera stop ---- */
   var hv=new V(),hn=new V();
   var hots=[].slice.call(document.querySelectorAll('.hot')).map(function(el){
@@ -788,6 +858,7 @@
   function ease(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}
   var tp=new V(),tt=new V(),a=new V(),b=new V();
   function place(p,now){
+    if(film.on){filmCam(now);return;}
     var s=Math.min(2.999,p*3),i=Math.floor(s),e=ease(s-i),A=S[i],B=S[i+1];
     a.set(A.p[0],A.p[1],A.p[2]);b.set(B.p[0],B.p[1],B.p[2]);tp.lerpVectors(a,b,e);
     a.set(A.t[0],A.t[1],A.t[2]);b.set(B.t[0],B.t[1],B.t[2]);tt.lerpVectors(a,b,e);
@@ -869,7 +940,7 @@
     if(selMats.length){var pu=reduce?.4:.32+.18*Math.sin(now*.006);selMats.forEach(function(m){m.emissiveIntensity=pu;});}
     orbitCur+=(orbit-orbitCur)*(reduce?1:.1);
     ui(cur);
-    if(window.scrollY>track.offsetTop+track.offsetHeight)return;   /* hero is off screen: don't draw */
+    if(!film.on&&window.scrollY>track.offsetTop+track.offsetHeight)return;   /* hero is off screen: don't draw */
     place(cur,now);renderer.render(scene,camera);placeHots(cur);
   })();
 })();

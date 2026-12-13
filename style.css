@@ -389,3 +389,32 @@ nav .brand{display:flex;align-items:center;gap:14px}
  .part{bottom:262px}
 }
 @media (prefers-reduced-motion:reduce){.views{animation:none}}
+
+
+/* ---------- the film: a cinematic detail reel played in the 3D scene ---------- */
+.filmcta{min-height:70vh;align-content:center}
+.filmcta .cta{margin-top:28px;cursor:pointer;border:0;font-family:inherit}
+.filming .stage{z-index:90}
+.filming .stage>*:not(#gl){visibility:hidden}
+.filming #gl{position:fixed;inset:0;width:100vw;height:100vh;z-index:90;background:radial-gradient(70% 55% at 50% 82%,#343840 0%,#0a0b0f 62%,#030304 100%)}
+.filming .rail,.filming #prog{display:none}
+.film{position:fixed;inset:0;z-index:100;pointer-events:none;color:#fff;font-family:var(--disp)}
+.film[hidden]{display:none}
+.film .bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .9s cubic-bezier(.2,.7,.1,1)}
+.film .bar.t{top:0;transform:translateY(-100%)}.film .bar.b{bottom:0;transform:translateY(100%)}
+.film.on .bar{transform:none}
+.film .dip{position:absolute;inset:0;background:#000;opacity:0}
+.film .cap{position:absolute;left:clamp(24px,6vw,90px);bottom:calc(11vh + 28px);display:flex;align-items:baseline;gap:16px;opacity:0}
+.film .cap.in{animation:filmCap 3s ease both}
+.film .cap b{font-weight:500;font-size:14px;letter-spacing:.3em;color:var(--accent)}
+.film .cap span{font-weight:500;font-size:clamp(20px,3vw,34px);letter-spacing:.2em;text-transform:uppercase}
+@keyframes filmCap{0%{opacity:0;transform:translateY(10px)}15%,80%{opacity:1;transform:none}100%{opacity:0}}
+.film .skipf{position:absolute;right:clamp(16px,4vw,48px);bottom:calc(11vh + 22px);pointer-events:auto;height:38px;padding:0 20px;border-radius:999px;cursor:pointer;color:#fff;font:600 14px var(--disp);letter-spacing:.18em;text-transform:uppercase;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35)}
+.film .endc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;opacity:0;background:rgba(0,0,0,.72);transition:opacity 1.2s;visibility:hidden}
+.film.ended .endc{opacity:1;visibility:visible}
+.film.ended .cap,.film.ended .skipf{display:none}
+.film .endc h2{margin:0;font-weight:600;font-size:clamp(46px,9vw,110px);letter-spacing:.3em;margin-right:-.3em}
+.film .endc p{margin:0 0 22px;font-size:16px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+.film .endc div{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.film .endc button{pointer-events:auto;height:44px;padding:0 26px;border-radius:999px;cursor:pointer;color:#fff;font:600 15px var(--disp);letter-spacing:.18em;text-transform:uppercase;background:rgba(var(--accent-rgb),.3);border:1px solid rgba(var(--accent-rgb),.8)}
+@media (prefers-reduced-motion:reduce){.film .bar,.film .endc{transition:none}}
